@@ -54,6 +54,6 @@ test('a tint is darker, except on near-black where it is lighter', () => {
 });
 
 test('only wax is shaded', () => {
-  assert.equal(make('s', { form: 'seal' }).grid.wax.length, 3);
+  assert.equal(make('s', { form: 'seal' }).grid.wax.length, 5);
   assert.equal(make('s', { form: 'shield' }).grid.wax, undefined);
 });

@@ -1,5 +1,5 @@
 // The front page: type a name, see its arms, carry on in the editor.
-import { generate, render, CHARGES, STYLES, FORMS } from '../core/index.js';
+import { generate, render, CHARGES, STYLES, FORMS, FAMOUS } from '../core/index.js';
 import { state, quality } from './state.js';
 import { $, h, icon, glyph, chargeName } from './ui.js';
 import { finish, uri } from './raster.js';
@@ -8,6 +8,7 @@ import { virtual } from './virtual.js';
 import { enter } from './motion.js';
 import { viewer } from './stage.js';
 import { FORM_NAMES } from './panels.js';
+import { TERMS, info, realDesign, REAL_LOOK } from './glossary.js';
 
 const NAMES = [
   'Ravenmoor',
@@ -25,6 +26,23 @@ const SYMBOLS =
   'lion dragon-head griffin wolf owl stag phoenix kraken unicorn raven crossed-swords greataxe bow shield wizard-hat spellbook potion hood lute d20 rune-stone elf dwarf orc goblin tiefling dragonborn undead castle ship skull rose sunflower oak fleur-de-lis hourglass'.split(
     ' ',
   );
+const REAL = 'capet castile habsburg austria warwick luxembourg douglas brittany'.split(' ');
+/**
+ * The parts shown on the diagram: the term, how its keys in the drawing begin,
+ * and where the pin goes across and down that part.
+ */
+const PARTS = [
+  ['crest', 'crest', 0.5, 0.42],
+  ['torse', 'torse', 0.2, 0.6],
+  ['helm', 'helm', 0.5, 0.62],
+  ['mantling', 'mantle', 0.86, 0.5],
+  ['supporters', 'supporter.r', 0.6, 0.45],
+  ['shield', 'field', 0.36, 0.74],
+  ['band', 'ordinary', 0.5, 0.5],
+  ['symbol', 'charges.0', 0.5, 0.5],
+  ['ground', 'stand', 0.25, 0.6],
+  ['motto', 'ribbon', 0.08, 0.4],
+];
 let app;
 let key = '';
 let turn = 0;
@@ -117,6 +135,75 @@ export function home() {
     small(b.firstChild, { ...app.look(form), ground: '' }, 150);
   }
   styles.reset();
+}
+/** The diagram of a full coat of arms, with a numbered pin on each part. */
+async function parts() {
+  const d = generate('parts of a coat', {
+    blazon: 'Per pale azure and gules, a fess Or between three mullets argent',
+    name: 'Example',
+    motto: 'Every part has a name',
+  });
+  const look = {
+    form: 'arms',
+    style: 'crafted',
+    palette: 'classic',
+    parts: {
+      crest: 'lion',
+      crown: 'torse',
+      helm: 'barred',
+      supporters: 'griffin',
+      stand: 'mound',
+      flank: 'none',
+      backdrop: 'none',
+      frame: 'none',
+      top: 'off',
+    },
+  };
+  const art = h('div.anatomy-art');
+  // Measured on a hidden drawing with every part marked, then shown as a picture.
+  art.innerHTML = render(d, { ...look, pick: true });
+  $('home-parts').append(
+    art,
+    h(
+      'ol',
+      {},
+      PARTS.map(([term], i) => {
+        const li = h('li', {}, h('b.pin', {}, String(i + 1)), h('span', {}, TERMS[term].name), info(term));
+        li.dataset.part = i;
+        return li;
+      }),
+    ),
+  );
+  const svg = art.firstChild;
+  svg.setAttribute('role', 'img');
+  const all = svg.getBoundingClientRect();
+  const light = (i) => {
+    for (const e of $('home-parts').querySelectorAll('[data-part]'))
+      e.classList.toggle('lit', +e.dataset.part === i);
+    const start = PARTS[i]?.[1];
+    svg.classList.toggle('dim', i >= 0);
+    for (const e of svg.querySelectorAll('[data-k]'))
+      e.classList.toggle('lit', !!start && e.dataset.k.startsWith(start));
+  };
+  PARTS.forEach(([term, start, across, down], i) => {
+    const boxes = [...svg.querySelectorAll(`[data-k^="${start}"]`)].map((x) => x.getBoundingClientRect());
+    if (!boxes.length) return;
+    const left = Math.min(...boxes.map((e) => e.left));
+    const right = Math.max(...boxes.map((e) => e.right));
+    const top = Math.min(...boxes.map((e) => e.top));
+    const bottom = Math.max(...boxes.map((e) => e.bottom));
+    const pin = info(term);
+    pin.replaceChildren(String(i + 1));
+    pin.className = 'pin';
+    pin.dataset.part = i;
+    pin.style.left = `${((left + (right - left) * across - all.left) / all.width) * 100}%`;
+    pin.style.top = `${((top + (bottom - top) * down - all.top) / all.height) * 100}%`;
+    art.append(pin);
+  });
+  for (const e of $('home-parts').querySelectorAll('[data-part]')) {
+    e.addEventListener('pointerenter', () => light(+e.dataset.part));
+    e.addEventListener('pointerleave', () => light(-1));
+  }
 }
 /** Build the hero in 3D, then fade it in over the drawing. */
 async function cast() {
@@ -218,6 +305,52 @@ export function connect(a) {
       ),
     ),
   );
+  $('home-real').append(
+    ...REAL.map((id) => {
+      const F = FAMOUS[id];
+      const img = h('img', { alt: '', loading: 'lazy' });
+      const design = realDesign(id);
+      const b = h(
+        'button.tile',
+        {
+          type: 'button',
+          title: design.blazon,
+          onclick: () =>
+            app.open({
+              seed: id,
+              form: 'shield',
+              style: REAL_LOOK.style,
+              palette: REAL_LOOK.palette,
+              'shape.shield': REAL_LOOK.shape,
+              blazon: F.blazon,
+              name: F.name,
+              motto: F.name,
+            }),
+        },
+        img,
+        h('span', {}, F.name),
+        h('small', {}, `${F.blazon}.`),
+      );
+      // Waits for the page, since a picture is only drawn for something on show.
+      requestAnimationFrame(() =>
+        plate(img, `real|${id}`, { design, look: REAL_LOOK }, 320, (r) => {
+          img.src = r.src;
+          b.style.setProperty('--tone', r.tone);
+        }),
+      );
+      return b;
+    }),
+  );
+  $('see-all').onclick = () => app.real();
+  // The diagram is built when it is first scrolled near.
+  new IntersectionObserver(
+    ([e], me) => {
+      if (!e.isIntersecting) return;
+      me.disconnect();
+      parts();
+    },
+    { root: $('home'), rootMargin: '400px' },
+  ).observe($('home-parts'));
   // The model only turns while it can be seen.
   if (viewer)
     new IntersectionObserver(([e]) => {

@@ -34,6 +34,7 @@ import {
   pickShape,
   writeBlazon,
   readBlazon,
+  nearestTincture,
 } from '../core/index.js';
 import { state, quality, saveQuality, GRAMMAR, DEFAULTS, newSeed } from './state.js';
 import { FINISHES, COATS, QUALITY, PRESETS } from './models.js';
@@ -49,7 +50,8 @@ import {
   check,
   segment,
   colour,
-  swatches,
+  dye,
+  dyes,
   symbolButton,
   pickSymbol,
   glyph,
@@ -106,8 +108,16 @@ const tints = (c) => ({
     ]),
   ),
 });
-/** Change the coat itself. The result is stored as a blazon. */
-function edit(change) {
+/** How the keys of the coat being edited begin, when arms are combined. */
+const prefix = (coat) => {
+  if (coat.type === 'simple') return '';
+  return editing.part === 2 && coat.over ? 'over.' : `p${Math.min(1, editing.part)}.`;
+};
+/**
+ * Change the coat itself. The result is stored as a blazon. `paint` may hold a
+ * colour of the user's own for one part, as [key, colour].
+ */
+function edit(change, paint) {
   const coat = structuredClone(app.design().coat);
   const part =
     coat.type === 'simple'
@@ -124,27 +134,50 @@ function edit(change) {
     state.nudge = {};
   }
   // A newly chosen colour replaces any paint poured over that area.
-  const pre =
-    coat.type === 'simple'
-      ? ''
-      : editing.part === 2 && coat.over
-        ? 'over.'
-        : `p${Math.min(1, editing.part)}.`;
+  const pre = prefix(coat);
   const after = coat.type === type ? tints(part) : before;
   for (const k of Object.keys({ ...before, ...after }))
     if (before[k] !== after[k])
       for (const q of Object.keys(state.fills))
         if (q === pre + k || q.startsWith(`${pre}${k}.`)) delete state.fills[q];
+  if (paint) {
+    const [key, hex] = paint;
+    for (const k of Object.keys(state.fills))
+      if (k === key || new RegExp(`^${key.replaceAll('.', '\\.')}\\.\\d+$`).test(k)) delete state.fills[k];
+    if (hex) state.fills[key] = hex;
+  }
   // Editing keeps the name you see, even when the main symbol changes.
   state.name ||= app.design().name;
   state.motto ||= app.design().motto;
   set({ blazon: writeBlazon(coat) });
 }
+/**
+ * The colour row for one part of the coat. `key` is the part's key in the
+ * drawing. `apply(tincture, paint)` changes the coat and hands `paint` to edit().
+ * A colour of the user's own is laid over the tincture that looks most like it,
+ * leaving out the ones in `not`, so the blazon still makes sense.
+ */
+function tone(id, label, key, list, t, apply, { not = [], term } = {}) {
+  const whole = prefix(app.design().coat) + key;
+  const pal = app.palette();
+  return dye(id, label, {
+    list,
+    t,
+    pal,
+    term,
+    own: state.fills[whole],
+    pick: (v) => apply(v, [whole, null]),
+    live: (hex) => {
+      state.fills[whole] = hex;
+      app.live();
+    },
+    done: (hex) => apply(nearestTincture(hex, pal, not), [whole, hex]),
+  });
+}
 /** The first tincture in a list that is not a fur. */
 const contrast = (list) => list.find((t) => !TINCTURES[t].fur) ?? 'or';
 /** Controls for one group of symbols: which, how many, colour and arrangement. */
-function groupBox(id, title, g, bgs, apply, { counts = 12, cc = false, arrange = false } = {}) {
-  const pal = app.palette();
+function groupBox(id, title, key, g, bgs, apply, { counts = 12, cc = false, arrange = false } = {}) {
   const other = TINCTURES[bgs[0]]?.cls === 'metal' ? 'gules' : 'or';
   if (!g)
     return h(
@@ -198,7 +231,15 @@ function groupBox(id, title, g, bgs, apply, { counts = 12, cc = false, arrange =
           { any: 'Best fit' },
         )
       : null,
-    swatches(id, 'Colour', cc ? [...SOLIDS, 'counterchanged'] : SOLIDS, g.t, pal, (t) => apply({ ...g, t })),
+    tone(
+      id,
+      'Colour',
+      key,
+      cc ? [...SOLIDS, 'counterchanged'] : SOLIDS,
+      g.t,
+      (t, paint) => apply({ ...g, t }, paint),
+      { not: bgs },
+    ),
     h('button.link', { type: 'button', onclick: () => apply(null) }, 'Remove these symbols'),
   );
 }
@@ -206,7 +247,6 @@ function groupBox(id, title, g, bgs, apply, { counts = 12, cc = false, arrange =
 function arms() {
   const design = app.design();
   const coat = design.coat;
-  const pal = app.palette();
   const multi = coat.type !== 'simple';
   const part = !multi
     ? coat
@@ -223,7 +263,7 @@ function arms() {
       Object.keys(LINES).map((l) => [l, cap(l)]),
       value,
       on,
-      { any: null },
+      { any: null, term: 'line' },
     );
   const kind = F.type === 'plain' ? 'plain' : F.type === 'semy' ? 'semy' : F.kind;
   const two = () => {
@@ -274,7 +314,7 @@ function arms() {
         ),
       ),
     section(
-      'Field',
+      ['Field', 'field'],
       select(
         'kind',
         'Pattern',
@@ -338,17 +378,31 @@ function arms() {
           }),
         ),
       F.type === 'plain'
-        ? swatches('field0', 'Colour', [...SOLIDS, ...FURS], F.t, pal, (t) =>
-            edit((c) => {
-              c.field.t = t;
-            }),
+        ? tone(
+            'field0',
+            'Colour',
+            'field.0',
+            [...SOLIDS, ...FURS],
+            F.t,
+            (t, paint) =>
+              edit((c) => {
+                c.field.t = t;
+              }, paint),
+            { term: 'tincture' },
           )
         : F.type === 'semy'
           ? [
-              swatches('field0', 'Colour', SOLIDS, F.t, pal, (t) =>
-                edit((c) => {
-                  c.field.t = t;
-                }),
+              tone(
+                'field0',
+                'Colour',
+                'field.0',
+                SOLIDS,
+                F.t,
+                (t, paint) =>
+                  edit((c) => {
+                    c.field.t = t;
+                  }, paint),
+                { not: [F.ct], term: 'tincture' },
               ),
               symbolButton('semy', 'Symbol', F.charge, async () => {
                 const s = await pickSymbol({ value: F.charge });
@@ -357,22 +411,36 @@ function arms() {
                     c.field.charge = s;
                   });
               }),
-              swatches('semyt', 'Symbols in', SOLIDS, F.ct, pal, (t) =>
-                edit((c) => {
-                  c.field.ct = t;
-                }),
+              tone(
+                'semyt',
+                'Symbols in',
+                'semy',
+                SOLIDS,
+                F.ct,
+                (t, paint) =>
+                  edit((c) => {
+                    c.field.ct = t;
+                  }, paint),
+                { not: [F.t] },
               ),
             ]
           : F.t.map((t0, i) =>
-              swatches(`field${i}`, `Colour ${i + 1}`, SOLIDS, t0, pal, (t) =>
-                edit((c) => {
-                  c.field.t[i] = t;
-                }),
+              tone(
+                `field${i}`,
+                `Colour ${i + 1}`,
+                `field.${i}`,
+                SOLIDS,
+                t0,
+                (t, paint) =>
+                  edit((c) => {
+                    c.field.t[i] = t;
+                  }, paint),
+                { not: F.t.filter((_, j) => j !== i), term: i ? undefined : 'tincture' },
               ),
             ),
     ),
     section(
-      'Band',
+      ['Band', 'band'],
       select(
         'ord',
         'Shape',
@@ -401,41 +469,50 @@ function arms() {
               c.ordinary.line = v;
             }),
           ),
-        swatches('ord', 'Colour', cc ? [...SOLIDS, 'counterchanged'] : SOLIDS, part.ordinary.t, pal, (t) =>
-          edit((c) => {
-            c.ordinary.t = t;
-          }),
+        tone(
+          'ord',
+          'Colour',
+          'ordinary',
+          cc ? [...SOLIDS, 'counterchanged'] : SOLIDS,
+          part.ordinary.t,
+          (t, paint) =>
+            edit((c) => {
+              c.ordinary.t = t;
+            }, paint),
+          { not: bgs },
         ),
         ORDINARIES[part.ordinary.kind].on.length > 0 &&
           groupBox(
             'on',
             'Add symbols on the band',
+            'on',
             part.ordinary.on,
             [part.ordinary.t],
-            (g) =>
+            (g, paint) =>
               edit((c) => {
                 c.ordinary.on = g;
-              }),
+              }, paint),
             { counts: 5 },
           ),
       ],
     ),
     section(
-      part.ordinary ? 'Symbols beside the band' : 'Symbols',
+      [part.ordinary ? 'Symbols beside the band' : 'Symbols', 'symbol'],
       groupBox(
         'charges',
         'Add symbols',
+        'charges',
         part.charges,
         bgs,
-        (g) =>
+        (g, paint) =>
           edit((c) => {
             c.charges = g;
-          }),
+          }, paint),
         { cc, arrange: !part.ordinary },
       ),
     ),
     section(
-      'Edges',
+      ['Edges', 'edge'],
       part.edges.map((e, i) =>
         h(
           'div.group',
@@ -464,21 +541,29 @@ function arms() {
                 c.edges[i].line = v;
               }),
             ),
-          swatches(`edge${i}`, 'Colour', SOLIDS, e.t, pal, (t) =>
-            edit((c) => {
-              c.edges[i].t = t;
-            }),
+          tone(
+            `edge${i}`,
+            'Colour',
+            `edge.${i}`,
+            SOLIDS,
+            e.t,
+            (t, paint) =>
+              edit((c) => {
+                c.edges[i].t = t;
+              }, paint),
+            { not: bgs },
           ),
           PERIPHERALS[e.kind].on.some((n) => n) &&
             groupBox(
               `eon${i}`,
               'Add symbols on the edge',
+              `edge.${i}.on`,
               e.on,
               [e.t],
-              (g) =>
+              (g, paint) =>
                 edit((c) => {
                   c.edges[i].on = g;
-                }),
+                }, paint),
               { counts: e.kind === 'bordure' ? 12 : 5 },
             ),
         ),
@@ -505,7 +590,7 @@ function arms() {
         ),
     ),
     section(
-      'Combine arms',
+      ['Combine arms', 'combine'],
       select(
         'marsh',
         'Layout',
@@ -541,104 +626,159 @@ function arms() {
         ),
     ),
     section(
-      'Blazon',
+      ['Blazon', 'blazon'],
       h('label.hint', { htmlFor: 'f-blazon' }, 'The formal description. Edit it and the arms follow.'),
       text,
       error,
+      h(
+        'button.wide',
+        { type: 'button', id: 'see-real', onclick: () => app.real() },
+        icon('arms'),
+        'See real historic arms',
+      ),
     ),
     fold('rules', 'Rules for new arms', ...rules()),
   ];
 }
 /**
- * Controls for the choices in GRAMMAR. The Arms panel uses them for its rules,
- * and Explore for its filters. `pre` keeps the two sets of ids apart.
+ * Controls for the choices in GRAMMAR, as groups: [name, icon, controls]. The
+ * Arms panel uses them for its rules, and Explore for its filters. `pre` keeps
+ * the two sets of ids apart. `own` holds the user's own shades of the tinctures.
  */
-export function grammarFields(values, set, pal, pre) {
+export function grammarFields(values, own, set, pal, pre) {
   const lock = (k) => (v) => set({ [k]: v });
-  const chosen = values.tinctures ? values.tinctures.split(',') : [];
   return [
-    select(
-      `${pre}complexity`,
-      'Richness',
+    [
+      'Overall',
+      'layers',
       [
-        ['1', 'Very plain'],
-        ['2', 'Plain'],
-        ['3', 'Moderate'],
-        ['4', 'Rich'],
-        ['5', 'Ornate'],
+        select(
+          `${pre}complexity`,
+          'Richness',
+          [
+            ['1', 'Very plain'],
+            ['2', 'Plain'],
+            ['3', 'Moderate'],
+            ['4', 'Rich'],
+            ['5', 'Ornate'],
+          ],
+          values.complexity,
+          lock('complexity'),
+          { term: 'richness' },
+        ),
+        select(
+          `${pre}marshal`,
+          'Layout',
+          [
+            ['simple', 'One coat'],
+            ['impaled', 'Side by side'],
+            ['quarterly', 'Quartered'],
+          ],
+          values.marshal,
+          lock('marshal'),
+          { term: 'combine' },
+        ),
       ],
-      values.complexity,
-      lock('complexity'),
-    ),
-    select(
-      `${pre}theme`,
-      'Theme',
-      THEMES.map((t) => [
-        t,
-        { class: 'Adventuring classes', people: 'Fantasy peoples', flora: 'Plants', air: 'Winged' }[t] ??
-          cap(t),
-      ]),
-      values.theme,
-      lock('theme'),
-    ),
-    symbolButton(`${pre}charge`, 'Symbol', values.charge || 'Any', async () => {
-      const c = await pickSymbol({ value: values.charge, auto: 'Any symbol' });
-      if (c !== null) set({ charge: c });
-    }),
-    select(
-      `${pre}count`,
-      'How many',
-      Array.from({ length: 10 }, (_, i) => [String(i + 1), String(i + 1)]),
-      values.count,
-      lock('count'),
-    ),
-    select(
-      `${pre}marshal`,
-      'Layout',
+    ],
+    [
+      'Symbols',
+      'star',
       [
-        ['simple', 'One coat'],
-        ['impaled', 'Side by side'],
-        ['quarterly', 'Quartered'],
+        select(
+          `${pre}theme`,
+          'Theme',
+          THEMES.map((t) => [
+            t,
+            { class: 'Adventuring classes', people: 'Fantasy peoples', flora: 'Plants', air: 'Winged' }[t] ??
+              cap(t),
+          ]),
+          values.theme,
+          lock('theme'),
+          { term: 'theme' },
+        ),
+        select(
+          `${pre}count`,
+          'How many',
+          Array.from({ length: 10 }, (_, i) => [String(i + 1), String(i + 1)]),
+          values.count,
+          lock('count'),
+          { term: 'count' },
+        ),
+        symbolButton(
+          `${pre}charge`,
+          'Symbol',
+          values.charge || 'Any',
+          async () => {
+            const c = await pickSymbol({ value: values.charge, auto: 'Any symbol' });
+            if (c !== null) set({ charge: c });
+          },
+          'symbol',
+        ),
       ],
-      values.marshal,
-      lock('marshal'),
-    ),
-    select(
-      `${pre}field`,
-      'Field',
+    ],
+    [
+      'Shield',
+      'arms',
       [
-        ['Divided', named(DIVISIONS)],
-        ['Patterned', [...named(VARIATIONS), ['semy', 'Strewn with symbols']]],
-        ['Plain', [...SOLIDS, ...FURS].map((t) => [t, cap(TINCTURES[t].name)])],
+        select(
+          `${pre}field`,
+          'Field',
+          [
+            ['Divided', named(DIVISIONS)],
+            ['Patterned', [...named(VARIATIONS), ['semy', 'Strewn with symbols']]],
+            ['Plain', [...SOLIDS, ...FURS].map((t) => [t, cap(TINCTURES[t].name)])],
+          ],
+          values.field,
+          lock('field'),
+          { term: 'field' },
+        ),
+        select(
+          `${pre}ordinary`,
+          'Band',
+          [['none', 'None'], ...named(ORDINARIES)],
+          values.ordinary,
+          lock('ordinary'),
+          { term: 'band' },
+        ),
+        select(
+          `${pre}line`,
+          'Line',
+          Object.keys(LINES).map((l) => [l, cap(l)]),
+          values.line,
+          lock('line'),
+          { term: 'line' },
+        ),
+        select(`${pre}edge`, 'Edge', [['none', 'None'], ...named(PERIPHERALS)], values.edge, lock('edge'), {
+          term: 'edge',
+        }),
       ],
-      values.field,
-      lock('field'),
-    ),
-    select(
-      `${pre}ordinary`,
-      'Band',
-      [['none', 'None'], ...named(ORDINARIES)],
-      values.ordinary,
-      lock('ordinary'),
-    ),
-    select(
-      `${pre}line`,
-      'Line',
-      Object.keys(LINES).map((l) => [l, cap(l)]),
-      values.line,
-      lock('line'),
-    ),
-    select(`${pre}edge`, 'Edge', [['none', 'None'], ...named(PERIPHERALS)], values.edge, lock('edge')),
-    swatches(`${pre}t`, 'Colours', SOLIDS, chosen, pal, (t) =>
-      set({ tinctures: (chosen.includes(t) ? chosen.filter((x) => x !== t) : [...chosen, t]).join(',') }),
-    ),
+    ],
+    [
+      'Colours',
+      'colours',
+      [
+        dyes(`${pre}t`, 'Keep to', {
+          list: values.tinctures ? values.tinctures.split(',') : [],
+          own,
+          pal,
+          term: 'tincture',
+          change: (list, colours) => set({ tinctures: list.join(',') }, colours),
+        }),
+      ],
+    ],
   ];
 }
 /** The rules that new arms keep to. */
 function rules() {
   return [
     h('p.hint', {}, 'New arms keep to these choices. Explore has its own filters.'),
-    ...grammarFields(state, set, app.palette(), 'rule-'),
+    ...grammarFields(
+      state,
+      state.colors,
+      (patch, colors) => set(colors ? { ...patch, colors } : patch),
+      app.palette(),
+      'rule-',
+    ).flatMap(([, , fields]) => fields),
     check('strict', 'Keep the rule of tincture (light on dark, dark on light)', state.strict === '1', (on) =>
       set({ strict: on ? '1' : '0' }),
     ),
@@ -924,7 +1064,14 @@ function colours() {
   const key = keys.includes(tool.picked) ? tool.picked : '';
   return [
     section(
-      'Palette',
+      ['Colours in these arms', 'tincture'],
+      h('p.hint', {}, 'Changing one recolours it everywhere, on every form.'),
+      used.map((t) => one(t, cap(TINCTURES[t].name), pal[t])),
+      state.form === 'seal' && one('wax', 'Wax', own.wax ?? app.wax()),
+    ),
+    fold(
+      'palettes',
+      'Ready-made palettes',
       h(
         'div.pals',
         { role: 'group', 'aria-label': 'Palette' },
@@ -953,12 +1100,6 @@ function colours() {
           ),
         ),
       ),
-    ),
-    section(
-      'Colours in these arms',
-      h('p.hint', {}, 'Changing one recolours it everywhere, on every form.'),
-      used.map((t) => one(t, cap(TINCTURES[t].name), pal[t])),
-      state.form === 'seal' && one('wax', 'Wax', own.wax ?? app.wax()),
     ),
     fold(
       'roles',
@@ -1039,20 +1180,27 @@ function dressing() {
     else P[k] = v;
     app.save();
   };
-  const part = (k, name, table) =>
+  const part = (k, name, table, term) =>
     select(`p-${k}`, name, named(table), P[k], put(k), {
+      term,
       any: `Auto: ${(table[got[k]]?.name ?? 'none').toLowerCase()}`,
     });
-  const symbol = (k, name, title, filter) =>
-    symbolButton(`p-${k}`, name, (P[k] || got[k]) === 'none' ? 'None' : P[k] || got[k], async () => {
-      const c = await pickSymbol({ title, filter, none: 'None', auto: 'Auto', value: P[k] || got[k] });
-      if (c !== null) put(k)(c);
-    });
+  const symbol = (k, name, title, term, filter) =>
+    symbolButton(
+      `p-${k}`,
+      name,
+      (P[k] || got[k]) === 'none' ? 'None' : P[k] || got[k],
+      async () => {
+        const c = await pickSymbol({ title, filter, none: 'None', auto: 'Auto', value: P[k] || got[k] });
+        if (c !== null) put(k)(c);
+      },
+      term,
+    );
   const frames = select('p-frame', 'Frame', named(FRAMES), P.frame, put('frame'), {
     any: all ? `Auto: ${FRAMES[got.frame].name.toLowerCase()}` : 'None',
   });
   const plants = section(
-    'Border and vines',
+    ['Border and vines', 'border'],
     h('p.hint', {}, 'Vines, knotwork and frames that run round the whole piece.'),
     select(
       'p-border',
@@ -1068,11 +1216,11 @@ function dressing() {
     out.push(
       section(
         'Above the shield',
-        part('helm', 'Helm', HELMS_),
-        part('crown', 'On the helm', CROWNS),
-        symbol('crest', 'Crest', 'Choose a crest'),
+        part('helm', 'Helm', HELMS_, 'helm'),
+        part('crown', 'On the helm', CROWNS, 'crown'),
+        symbol('crest', 'Crest', 'Choose a crest', 'crest'),
         part('flank', 'Crest sides', FLANKS),
-        part('mantle', 'Mantling', MANTLES_),
+        part('mantle', 'Mantling', MANTLES_, 'mantling'),
         h(
           'div.row.stack',
           {},
@@ -1091,9 +1239,9 @@ function dressing() {
       ),
       section(
         'Beside and below',
-        symbol('supporters', 'Supporters', 'Choose supporters', (c) => c.stands),
-        part('stand', 'Ground', STANDS),
-        part('ribbon', 'Ribbon', RIBBONS),
+        symbol('supporters', 'Supporters', 'Choose supporters', 'supporters', (c) => c.stands),
+        part('stand', 'Ground', STANDS, 'ground'),
+        part('ribbon', 'Ribbon', RIBBONS, 'motto'),
       ),
       section('Behind and around', part('backdrop', 'Backdrop', BACKDROPS), frames),
       plants,
@@ -1523,26 +1671,23 @@ function layers() {
                 app.save();
               }
             }),
-        swatches('lt', 'Colour', SOLIDS, cur.t, pal, (t) => {
-          cur.t = t;
-          delete state.fills[`layer.${cur.id}.0`];
-          app.save();
+        dye('lt', 'Colour', {
+          list: SOLIDS,
+          t: cur.t[0] === '#' ? 'or' : cur.t,
+          own: state.fills[`layer.${cur.id}.0`] ?? (cur.t[0] === '#' ? cur.t : undefined),
+          pal,
+          pick: (t) => {
+            cur.t = t;
+            delete state.fills[`layer.${cur.id}.0`];
+            app.save();
+          },
+          live: (v) => {
+            cur.t = v;
+            delete state.fills[`layer.${cur.id}.0`];
+            app.live();
+          },
+          done,
         }),
-        h(
-          'div.row',
-          {},
-          h('label', { htmlFor: 'f-lown' }, 'Any colour'),
-          colour(
-            'lown',
-            'Any colour',
-            cur.t[0] === '#' ? cur.t : pal[cur.t],
-            (v) => {
-              cur.t = v;
-              app.live();
-            },
-            done,
-          ),
-        ),
         move(cur, 'l', { min: 0.04, max: 2, step: 0.01, value: cur.s, base: 0.4 }),
         h(
           'div.btns',

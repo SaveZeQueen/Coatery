@@ -1,7 +1,7 @@
 // Small pictures of coats, for grids and thumbnails. Browsers redraw an SVG
 // each time it scrolls back into view, and the textured styles are slow to
 // draw. So each coat is drawn once here and kept as an ordinary image.
-import { generate, render } from '../core/index.js';
+import { drawn } from './drawn.js';
 import { stamp } from './raster.js';
 
 // More lanes than this draw no faster and make scrolling stutter.
@@ -21,12 +21,7 @@ let due = false;
 let worker;
 let serial = 0;
 const waiting = new Map();
-/** Grow and draw a coat on the page itself, if there is no worker. */
-const here = ({ seed, rules, design, look }) => {
-  const d = design ?? generate(seed, rules);
-  return { svg: render(d, look), name: d.name, blazon: d.blazon };
-};
-/** Send a job to the worker. Resolves to { svg, name, blazon }. */
+/** Send a job to the worker. Resolves to { svg, name, blazon, tone }. */
 function draw(job) {
   if (worker === undefined) {
     try {
@@ -40,7 +35,7 @@ function draw(job) {
         worker = null;
         for (const w of waiting.values())
           try {
-            w.ok(here(w.job));
+            w.ok(drawn(w.job));
           } catch (e) {
             w.no(e);
           }
@@ -50,7 +45,7 @@ function draw(job) {
       worker = null;
     }
   }
-  if (!worker) return Promise.resolve(job).then(here);
+  if (!worker) return Promise.resolve(job).then(drawn);
   const id = ++serial;
   return new Promise((ok, no) => {
     waiting.set(id, { ok, no, job });
@@ -69,7 +64,7 @@ function recall(key) {
 }
 /**
  * Give `el` the picture for a job { seed, rules, look } or { design, look },
- * `size` pixels on its longer side. show(result, atOnce) gets { src, name, blazon }.
+ * `size` pixels on its longer side. show(result, atOnce) gets { src, name, blazon, tone }.
  */
 export function plate(el, key, job, size, show) {
   key = `${size}|${key}`;
@@ -124,8 +119,8 @@ function pump() {
     const [key, { job, size }] = n;
     going.add(key);
     draw(job)
-      .then(async ({ svg, name, blazon }) => {
-        const r = { src: URL.createObjectURL(await stamp(svg, size)), name, blazon };
+      .then(async ({ svg, ...rest }) => {
+        const r = { src: URL.createObjectURL(await stamp(svg, size)), ...rest };
         kept.set(key, r);
         if (kept.size > KEEP) {
           const [old, o] = kept.entries().next().value;

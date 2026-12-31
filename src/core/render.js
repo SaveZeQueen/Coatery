@@ -1056,7 +1056,8 @@ const FORM = {
     const W = pour(o.parts.wax, bb.w / 2, bb.h / 2, r.fork(`wax${o.parts.pour}`), o.parts.flow);
     const blobs = W.polys.map((p) => move(p, c, c));
     const d = toPath(blobs);
-    const inner = S.d;
+    // Few dots leave no room for a thin lip, so pixel art presses a slightly smaller stamp.
+    const inner = flat ? scaled(S, 0.94, c * 0.06, c * 0.06).d : S.d;
     const ext = [Infinity, Infinity, -Infinity, -Infinity];
     for (const p of blobs) grow(ext, p, 1);
     const lit = (k) => mix(wax, k > 0 ? '#ffffff' : '#000000', Math.abs(k));
@@ -1090,14 +1091,16 @@ const FORM = {
           : o.face
             ? draw(lit(0.06))
             : `<g transform="translate(1.1 1.4)">${draw(lit(-0.5))}</g><g transform="translate(-.9 -1)">${draw(lit(0.42))}</g>${draw(lit(0.02))}`;
-    const core = scaled(S, 0.7, c * 0.3, c * 0.3);
+    const legible = S.id === 'great' && !flat;
+    const [span, gap] = flat ? [0.84, 0.16] : [0.7, 0.3];
+    const core = scaled(S, span, c * gap, c * gap);
     const ring = (q, w) => emboss((k) => `<path d="${q.d}" fill="none" stroke="${k}" stroke-width="${w}"/>`);
     out.push(
       '<g pointer-events="none">',
-      ring(scaled(S, 0.955, c * 0.045, c * 0.045), flat ? P.cell : 2.6),
+      flat ? '' : ring(scaled(S, 0.955, c * 0.045, c * 0.045), 2.6),
       flat ? '' : ring(core, 2.4),
     );
-    if (S.id === 'great') {
+    if (legible) {
       const V = (s) => s.toUpperCase().replace(/U/g, 'V');
       const track = scaled(S, 0.755, c * 0.245, c * 0.245);
       const legend = `✠ SIGILLVM · ${V(D.name)} · ${V(D.motto)} `;
@@ -1134,7 +1137,8 @@ const FORM = {
       const sh = scaled(SHAPES.shield.heater, k, c - 100 * k, c - 112 * k);
       out.push(
         emboss(
-          (q) => `<path d="${sh.d}" fill="${q}" stroke="${q}" stroke-width="4" stroke-linejoin="round"/>`,
+          (q) =>
+            `<path d="${sh.d}" fill="${q}" stroke="${q}" stroke-width="${flat ? f(P.cell * 2.8) : 4}" stroke-linejoin="round"/>`,
         ),
         armsIn(D, sh.poly, P),
       );
@@ -1466,7 +1470,7 @@ export function render(design, options = {}) {
   // Settings for pixel.js, which turns drawings marked this way into dots.
   const waxes =
     form === 'seal'
-      ? ` data-wax="${[0, -0.13, 0.38].map((k) => mix(out.wax, k > 0 ? '#ffffff' : '#000000', Math.abs(k))).join(' ')}"`
+      ? ` data-wax="${[0, -0.13, 0.38, -0.38, -0.4].map((k) => mix(out.wax, k > 0 ? '#ffffff' : '#000000', Math.abs(k))).join(' ')}"`
       : '';
   const dotted =
     look.style === 'pixel' && !pass

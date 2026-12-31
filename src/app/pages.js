@@ -1,5 +1,5 @@
 // The Explore and Library pages.
-import { generate, render, PALETTES } from '../core/index.js';
+import { generate, render, PALETTES, FAMOUS } from '../core/index.js';
 import { state, newSeed, sane, snapshot, GRAMMAR } from './state.js';
 import { coats, backup, restore } from './library.js';
 import { $, h, iconButton, icon, toast, ask, segment } from './ui.js';
@@ -9,6 +9,7 @@ import { plate, ahead, sizeFor } from './press.js';
 import { virtual } from './virtual.js';
 import { enter } from './motion.js';
 import { FORM_NAMES, uploaded, grammarFields } from './panels.js';
+import { info, realDesign, REAL_LOOK } from './glossary.js';
 
 let app;
 /** Receive the shared app object from main.js. */
@@ -29,9 +30,15 @@ function openFrom(img, s, id) {
 // reached. Coat number i always comes from the same seed.
 const BATCH = 48;
 const LIMIT = 480;
+const REAL = Object.keys(FAMOUS);
+const TRUE = ['crafted', 'enamel', 'flat', 'painted', 'glass', 'embroidered', 'marker', 'sticker', 'pixel'];
 const roll = {
   seed: newSeed(),
   mix: true,
+  /** Showing the historic arms instead of new ones. */
+  real: false,
+  /** The user's own shades for the colours in the filter. */
+  own: {},
   /** The filters, in the same form as the rules for new arms. */
   filter: null,
   open: innerWidth > 700,
@@ -52,14 +59,19 @@ export function explore() {
   // The first visit starts from whatever rules are set for new arms.
   roll.filter ??= Object.fromEntries(GRAMMAR.map((k) => [k, state[k]]));
   tools();
-  const key = JSON.stringify([roll.seed, roll.mix, roll.filter, state.strict, app.look()]);
+  const key = JSON.stringify(
+    roll.real
+      ? ['real', roll.mix, app.look()]
+      : [roll.seed, roll.mix, roll.filter, roll.own, state.strict, app.look()],
+  );
   wall ??= virtual($('explore-grid'), {
     scroller: $('explore'),
     count: 0,
     // Two to a row on a phone.
     min: innerWidth < 500 ? 140 : 176,
     gap: 12,
-    row: (w) => w + 58,
+    // Historic arms have a line or two more, for who bore them.
+    row: (w) => w + (!roll.real ? 66 : w < 170 ? 104 : 84),
     over: 600,
     lead: 130,
     draw: card,
@@ -71,14 +83,19 @@ export function explore() {
   roll.key = key;
   roll.shown.clear();
   $('explore').scrollTop = 0;
-  wall.reset(BATCH);
+  wall.reset(roll.real ? REAL.length : BATCH);
   batch(0);
 }
 /** Start a new set of coats. */
 export function fresh() {
   roll.seed = newSeed();
+  roll.real = false;
   explore();
 }
+/** Choose between new coats and the historic ones, before Explore is shown. */
+export const source = (real) => {
+  roll.real = real;
+};
 /** Draw the coats from number `from` to the end, and say how it is going. */
 function batch(from) {
   const list = Array.from({ length: wall.count - from }, (_, i) => order(from + i));
@@ -86,18 +103,17 @@ function batch(from) {
 }
 /** The line under the grid: progress while drawing, then what comes next. */
 function footer(left, size) {
-  const full = wall.count >= LIMIT;
+  const full = roll.real || wall.count >= LIMIT;
+  const rest = roll.real
+    ? `${REAL.length} historic arms. Crests and supporters around them are Coatery’s own.`
+    : full
+      ? `That is all ${LIMIT} coats in this set. Start a new set for more.`
+      : `${wall.count} coats so far, up to ${LIMIT} in a set`;
   $('explore-status').replaceChildren(
-    ...(left
-      ? [h('i.spin', { 'aria-hidden': 'true' }), `Drawing ${size - left} of ${size}`]
-      : [
-          full
-            ? `That is all ${LIMIT} coats in this set. Start a new set for more.`
-            : `${wall.count} coats so far, up to ${LIMIT} in a set`,
-        ]),
+    ...(left ? [h('i.spin', { 'aria-hidden': 'true' }), `Drawing ${size - left} of ${size}`] : [rest]),
   );
   $('explore-more').hidden = full;
-  $('explore-fresh').hidden = !full;
+  $('explore-fresh').hidden = !full || roll.real;
 }
 /** Bring in the next batch. */
 export function more() {
@@ -105,6 +121,18 @@ export function more() {
   wall.grow(Math.min(LIMIT, from + BATCH));
   batch(from);
 }
+/** The names of the filters, for the chips that show which are on. */
+const FILTERS = {
+  complexity: 'Richness',
+  marshal: 'Layout',
+  theme: 'Theme',
+  count: 'How many',
+  charge: 'Symbol',
+  field: 'Field',
+  ordinary: 'Band',
+  line: 'Line',
+  edge: 'Edge',
+};
 /** The row of controls above the grid. */
 function tools() {
   const focus = document.activeElement?.id;
@@ -120,44 +148,121 @@ function tools() {
     Object.entries(FORM_NAMES).map(([v, n]) => new Option(n, v)),
   );
   form.value = state.form;
-  const styles = [
-    ['mix', 'Mixed styles'],
-    ['one', 'Current style'],
-  ];
-  const pick = (v) => {
-    roll.mix = v === 'mix';
-    explore();
-  };
-  const filter = (patch) => {
+  $('explore-say').textContent = roll.real
+    ? 'Real arms, drawn by Coatery from their historic descriptions. Open one to see how it is made.'
+    : 'New coats from random seeds. Filter for what you want, open one to edit it, or save it with the heart.';
+  $('explore-tools').replaceChildren(
+    segment(
+      'Arms to show',
+      [
+        ['new', 'New arms', 'dice'],
+        ['real', 'Historic arms', 'arms'],
+      ],
+      roll.real ? 'real' : 'new',
+      (v) => {
+        source(v === 'real');
+        explore();
+      },
+    ),
+    h(
+      'div.with',
+      {},
+      segment(
+        'Styles',
+        [
+          ['mix', 'Mixed styles'],
+          ['one', 'Current style'],
+        ],
+        roll.mix ? 'mix' : 'one',
+        (v) => {
+          roll.mix = v === 'mix';
+          explore();
+        },
+      ),
+      info('styles'),
+    ),
+    h('label.inline', {}, 'Show as', form),
+    ...(roll.real
+      ? []
+      : [
+          h('button.primary', { type: 'button', id: 'explore-new', onclick: fresh }, icon('dice'), 'New set'),
+        ]),
+    ...(roll.real ? [] : [filters()]),
+  );
+  // Redrawing the controls must not lose the keyboard's place.
+  if (focus) $(focus)?.focus({ preventScroll: true });
+}
+/** The filter panel: groups of controls, and a chip for each filter that is on. */
+function filters() {
+  const filter = (patch, own) => {
     Object.assign(roll.filter, patch);
+    if (own) roll.own = own;
     explore();
   };
+  const groups = grammarFields(roll.filter, roll.own, filter, PALETTES.classic, 'filter-');
   const n = chosen();
-  const filters = h(
+  const box = h(
     'details.filters',
     {
       open: roll.open,
       ontoggle: () => {
-        roll.open = filters.open;
+        roll.open = box.open;
       },
     },
-    h('summary', { id: 'explore-filters' }, n ? `Filters (${n} on)` : 'Filters'),
-    h('div.fields', {}, grammarFields(roll.filter, filter, PALETTES.classic, 'filter-')),
+    h(
+      'summary',
+      { id: 'explore-filters' },
+      icon('filter'),
+      'Filters',
+      n > 0 && h('b.count', { 'aria-label': `${n} on` }, String(n)),
+      icon('down'),
+    ),
+    h(
+      'div.fgroups',
+      {},
+      groups.map(([name, ic, fields]) =>
+        h('fieldset.fgroup', {}, h('legend', {}, icon(ic), name), h('div.fields', {}, fields)),
+      ),
+    ),
+  );
+  for (const [i, tone] of ['azure', 'gules', 'vert', 'or'].entries())
+    box.querySelectorAll('.fgroup')[i].style.setProperty('--tone', `var(--${tone})`);
+  /** What a filter is set to, in the words of its own menu. */
+  const said = (k) => {
+    const e = box.querySelector(`#f-filter-${k}`);
+    return e ? e.selectedOptions[0].text : box.querySelector(`#y-filter-${k} span`).textContent;
+  };
+  const chips = Object.entries(FILTERS)
+    .filter(([k]) => roll.filter[k])
+    .map(([k, name]) =>
+      h(
+        'button.on-chip',
+        {
+          type: 'button',
+          id: `off-${k}`,
+          'aria-label': `Remove filter: ${name}, ${said(k)}`,
+          onclick: () => filter({ [k]: '' }),
+        },
+        h('span', {}, `${name}: `, h('b', {}, said(k))),
+        icon('close'),
+      ),
+    );
+  return h(
+    'div.filterbar',
+    {},
+    box,
     n > 0 &&
       h(
-        'button.link',
-        { type: 'button', id: 'filter-clear', onclick: () => filter(blank()) },
-        'Clear all filters',
+        'div.on-chips',
+        { role: 'group', 'aria-label': 'Filters that are on' },
+        chips,
+        h(
+          'button.link',
+          { type: 'button', id: 'filter-clear', onclick: () => filter(blank(), {}) },
+          'Clear all',
+        ),
       ),
   );
-  $('explore-tools').replaceChildren(
-    h('button.primary', { type: 'button', id: 'explore-new', onclick: fresh }, icon('dice'), 'New set'),
-    segment('Styles', styles, roll.mix ? 'mix' : 'one', pick),
-    h('label.inline', {}, 'Show as', form),
-    filters,
-  );
-  // Redrawing the controls must not lose the keyboard's place.
-  if (focus) $(focus)?.focus({ preventScroll: true });
 }
 /** The seed of coat number i. Filtering by symbol passes over coats that have none. */
 function seedOf(i, rules) {
@@ -172,37 +277,57 @@ function seedOf(i, rules) {
 }
 /** What it takes to draw coat number i. */
 function order(i) {
-  const rules = app.rules({ ...state, ...roll.filter });
-  const seed = seedOf(i, rules);
+  const colors = roll.real ? {} : { ...(roll.mix ? {} : state.colors), ...roll.own };
   const look = {
     ...app.look(),
     ...(roll.mix ? { style: '', palette: '' } : {}),
+    colors,
     layers: [],
     fills: {},
     nudge: {},
     ground: '',
   };
-  return [`${seed}|${roll.key}`, { seed, rules, look }, sizeFor(wall.cell - 26)];
+  const size = sizeFor(wall.cell - 26);
+  if (roll.real) {
+    // Real arms keep their true colours, so mixed styles leave out the ones without colour.
+    if (roll.mix)
+      Object.assign(look, REAL_LOOK, { form: look.form, style: TRUE[i % TRUE.length], shape: '' });
+    return [`${REAL[i]}|${roll.key}`, { design: realDesign(REAL[i]), look }, size];
+  }
+  const rules = app.rules({ ...state, ...roll.filter });
+  const seed = seedOf(i, rules);
+  return [`${seed}|${roll.key}`, { seed, rules, look }, size];
 }
 /** One coat in the Explore grid. */
 function card(i) {
   const [key, job, size] = order(i);
-  const { seed } = job;
+  const { look } = job;
+  const real = roll.real && FAMOUS[REAL[i]];
+  const seed = real ? REAL[i] : job.seed;
   const img = h('img', { alt: '' });
   const name = h('span', {}, '\u00a0');
   const saved = () => ({
     ...snapshot(),
     ...roll.filter,
     seed,
-    blazon: '',
-    name: '',
-    motto: '',
+    blazon: real ? job.design.blazon : '',
+    name: real ? real.name : '',
+    motto: real ? real.name : '',
+    colors: look.colors,
     layers: [],
     fills: {},
     nudge: {},
-    ...(roll.mix ? { style: '', palette: '' } : {}),
+    // A real coat keeps the style of its picture. A new one grows its own from the seed.
+    ...(roll.mix ? (real ? { style: look.style, palette: look.palette } : { style: '', palette: '' }) : {}),
   });
-  const open = h('button.open', { type: 'button', onclick: () => openFrom(img, saved()) }, img, name);
+  const open = h(
+    'button.open',
+    { type: 'button', onclick: () => openFrom(img, saved()) },
+    img,
+    name,
+    real && h('small', {}, real.who),
+  );
+  const box = h('article.card', {}, open);
   const keep = iconButton(
     'heart',
     'Save to the library',
@@ -216,7 +341,8 @@ function card(i) {
   );
   const show = (r) => {
     name.textContent = r.name;
-    open.title = r.blazon;
+    open.title = real ? `${r.blazon} ${real.note}` : r.blazon;
+    box.style.setProperty('--tone', r.tone);
     keep.setAttribute('aria-label', `Save ${r.name} to the library`);
     img.src = r.src;
     // Each coat fades in once, not every time it scrolls back into view.
@@ -224,13 +350,11 @@ function card(i) {
     roll.shown.add(i);
   };
   plate(img, key, job, size, show);
-  return h(
-    'article.card',
-    {},
-    open,
+  box.append(
     keep,
     iconButton('share', 'Share this coat', () => app.share(saved(), name.textContent)),
   );
+  return box;
 }
 
 // ---- Library ----
@@ -297,6 +421,7 @@ function saved(i) {
   const s = sane(c.state);
   const img = h('img', { alt: '' });
   const d = app.build(s);
+  const box = h('article.card');
   plate(
     img,
     JSON.stringify(c.state),
@@ -304,6 +429,7 @@ function saved(i) {
     sizeFor(rack.cell - 26),
     (r) => {
       img.src = r.src;
+      box.style.setProperty('--tone', r.tone);
     },
   );
   const menu = h(
@@ -337,9 +463,7 @@ function saved(i) {
       });
     }),
   );
-  return h(
-    'article.card',
-    {},
+  box.append(
     h(
       'button.open',
       { type: 'button', title: d.blazon, onclick: () => openFrom(img, s, c.id) },
@@ -349,6 +473,7 @@ function saved(i) {
     ),
     menu,
   );
+  return box;
 }
 /** Remember how far a page was scrolled before it is hidden. */
 export function leave() {

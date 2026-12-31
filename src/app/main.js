@@ -29,6 +29,7 @@ import { plate } from './press.js';
 import { linkOf, codeOf, readShared } from './share.js';
 import * as stage from './stage.js';
 import * as panels from './panels.js';
+import { closeTip } from './glossary.js';
 import * as pages from './pages.js';
 import * as front from './home.js';
 import { swap, enter, theme } from './motion.js';
@@ -165,6 +166,7 @@ const app = {
   /** Move to another page. The browser's Back button returns. */
   go(page, change = () => {}) {
     pages.leave();
+    closeTip();
     history.pushState(null, '', location.href);
     return swap(() => {
       state.page = page;
@@ -173,6 +175,8 @@ const app = {
       $(page).focus({ preventScroll: true });
     });
   },
+  /** Show the historic arms in Explore. */
+  real: () => app.go('explore', () => pages.source(true)),
   open(s, id = null) {
     return app.go('create', () => {
       Object.assign(state, sane(s), { page: 'create' });
@@ -254,6 +258,7 @@ function panel() {
   const focus = box.contains(document.activeElement) ? document.activeElement.id : null;
   const scroll = $('panel').scrollTop;
   for (const b of $('tabs').children) b.setAttribute('aria-pressed', String(b.id === `tab-${tab}`));
+  document.body.dataset.tab = tab;
   $('panel-title').textContent = { solid: '3D and quality' }[tab] ?? TABS[tab][0];
   box.replaceChildren(
     ...TABS[tab][2]()
@@ -301,6 +306,12 @@ function refresh() {
   const livery = L > 46 ? mix(pal[t], '#10151a', 0.45) : L < 22 ? mix(pal[t], '#8b9aa8', 0.48) : pal[t];
   root.setProperty('--livery', livery);
   root.setProperty('--livery-lift', mix(livery, '#ffffff', 0.42));
+  // The strip along the top is painted like a ribbon in the colours of the arms.
+  const inks = app.inUse().slice(0, 5);
+  root.setProperty(
+    '--ribbon',
+    `linear-gradient(90deg, ${inks.map((c, i) => `${c} ${(i * 100) / inks.length}% ${((i + 1) * 100) / inks.length}%`).join(', ')})`,
+  );
   for (const p of PAGES) {
     $(p).hidden = state.page !== p;
     $(`nav-${p}`).setAttribute('aria-current', state.page === p ? 'page' : 'false');

@@ -185,3 +185,8 @@ export const deltaE = (a, b) => {
 };
 /** How light a colour looks, from 0 to 100. */
 export const lightness = (hex) => lab(hex)[0];
+/** The solid tincture that looks most like a colour, leaving out any in `not`. */
+export function nearestTincture(hex, palette = PALETTES.classic, not = []) {
+  const list = SOLIDS.filter((t) => !not.includes(t));
+  return list.reduce((a, b) => (deltaE(hex, palette[b]) < deltaE(hex, palette[a]) ? b : a));
+}

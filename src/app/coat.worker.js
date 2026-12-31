@@ -1,10 +1,9 @@
 // Grows and draws coats as SVG text, away from the page.
-import { generate, render } from '../core/index.js';
+import { drawn } from './drawn.js';
 
-onmessage = ({ data: { id, seed, rules, design, look } }) => {
+onmessage = ({ data: { id, ...job } }) => {
   try {
-    const d = design ?? generate(seed, rules);
-    postMessage({ id, svg: render(d, look), name: d.name, blazon: d.blazon });
+    postMessage({ id, ...drawn(job) });
   } catch (e) {
     postMessage({ id, error: String(e?.message ?? e) });
   }

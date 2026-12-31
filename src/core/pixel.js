@@ -7,7 +7,7 @@
 //   2. tidy     specks of one, two or three dots are merged into what is round them
 //   3. slim     doubled corners in lines are thinned, so lines stay one dot wide
 //   4. rim      the whole piece gets one unbroken outline
-//   5. melt     wax seals only: light and shade, in five tones of the wax
+//   5. melt     wax seals only: light and shade, in seven tones of the wax
 //
 // Colours are plain numbers, 0xRRGGBB, with CLEAR for see-through. It all works
 // on arrays, so it runs in Node, in a page and in a worker.
@@ -202,14 +202,55 @@ function rim(px, cols, rows, ink, dark) {
 }
 
 /**
- * How far each dot of a shape is from the shape's edge, up to `most`, a little
- * smoothed. Used as the height of soft wax: steep at the edge, level inside.
+ * Seven tones of one wax, dark to light. Shadows lean towards violet and lights
+ * towards gold, which keeps them rich where plain black and white would turn grey.
  */
-function mound(inside, cols, rows, most) {
-  const d = new Float32Array(inside.length);
+function tones(c) {
+  const rgb = [16, 8, 0].map((s) => ((c >> s) & 255) / 255);
+  const max = Math.max(...rgb);
+  const min = Math.min(...rgb);
+  const spread = max - min;
+  const [r, g, b] = rgb;
+  let hue = 0;
+  if (spread) {
+    if (max === r) hue = ((g - b) / spread + 6) % 6;
+    else hue = max === g ? (b - r) / spread + 2 : (r - g) / spread + 4;
+  }
+  hue *= 60;
+  // Very dark and very pale wax are pulled in a little, so every tone has room.
+  const light = Math.min(0.7, Math.max(0.24, (max + min) / 2));
+  const full = spread ? spread / (1 - Math.abs(max + min - 1)) : 0;
+  const lean = (to, by) => {
+    const way = ((to - hue + 540) % 360) - 180;
+    return hue + Math.sign(way) * Math.min(Math.abs(way), by);
+  };
+  const make = (h, s, l) => {
+    const part = (n) => {
+      const k = (n + (((h % 360) + 360) % 360) / 30) % 12;
+      return Math.round(255 * (l - s * Math.min(l, 1 - l) * Math.max(-1, Math.min(k - 3, 9 - k, 1))));
+    };
+    return (part(0) << 16) | (part(8) << 8) | part(4);
+  };
+  const up = (k) => light + (0.97 - light) * k;
+  return [
+    make(lean(265, 20), full * 0.9, light * 0.38),
+    make(lean(265, 12), full * 0.95, light * 0.6),
+    make(lean(265, 5), full, light * 0.8),
+    make(hue, full, light),
+    make(lean(45, 6), Math.min(1, full * 1.02), up(0.2)),
+    make(lean(45, 12), Math.min(1, full * 1.02), up(0.44)),
+    make(lean(45, 16), full, up(0.82)),
+  ];
+}
+
+/**
+ * The height of a rounded shape at each dot: steep at the edge, level once it is
+ * `round` dots in. Smoothed, so that light falls across it in clean bands.
+ */
+function mound(inside, cols, rows, round, smooth = 2) {
   const at = (a, x, y) => (x < 0 || y < 0 || x >= cols || y >= rows ? 0 : a[y * cols + x]);
-  for (let i = 0; i < d.length; i++) d[i] = inside[i] ? most : 0;
-  // Two sweeps, down then up, carry the distance across the shape.
+  const d = Float32Array.from(inside, (v) => (v ? round + 1 : 0));
+  // Two sweeps, down then up, carry the distance from the edge across the shape.
   const sweep = (i, s) => {
     if (!inside[i]) return;
     const x = i % cols;
@@ -220,58 +261,69 @@ function mound(inside, cols, rows, most) {
   };
   for (let i = 0; i < d.length; i++) sweep(i, 1);
   for (let i = d.length - 1; i >= 0; i--) sweep(i, -1);
-  return d.map((v, i) => {
-    const x = i % cols;
-    const y = (i - x) / cols;
-    let sum = 0;
-    for (let j = -1; j < 2; j++) for (let k = -1; k < 2; k++) sum += at(d, x + k, y + j);
-    return sum / 9;
+  let h = d.map((v) => round * Math.sqrt(1 - (1 - Math.min(1, v / round)) ** 2));
+  for (let n = 0; n < smooth; n++)
+    h = h.map((_, i) => {
+      const x = i % cols;
+      const y = (i - x) / cols;
+      let sum = 0;
+      for (let j = -1; j < 2; j++)
+        for (let k = -1; k < 2; k++) sum += at(h, x + k, y + j) * (j && k ? 1 : j || k ? 2 : 4);
+      return sum / 16;
+    });
+  return h;
+}
+/** How squarely each dot of a height map faces a light at the upper left, from -1 to 1. */
+function facing(h, cols, steep) {
+  return h.map((_, i) => {
+    const dx = ((h[i + 1] ?? 0) - (h[i - 1] ?? 0)) * steep;
+    const dy = ((h[i + cols] ?? 0) - (h[i - cols] ?? 0)) * steep;
+    return (dx * 0.5 + dy * 0.62 + 0.6) / Math.hypot(dx, dy, 1);
   });
 }
 
 /**
- * Step 5: light wax from the top left. The poured rim is rounded, the pressed
- * floor lies in its shadow, and the design stands up from the floor.
+ * Step 5: light wax from the upper left. The poured lip is round and wet, the
+ * pressed floor is a shallow dish, and the design stands up from it.
  */
-function melt(px, cols, rows, [poured, floor, raised]) {
+function melt(px, cols, rows, [poured, floor, raised, sunk, cut]) {
+  const T = tones(poured);
   const old = px.slice();
   const get = (x, y) => (x < 0 || y < 0 || x >= cols || y >= rows ? CLEAR : old[y * cols + x]);
-  const deep = blend(poured, 0x1a0614, 0.5);
-  const shade = blend(poured, 0x2a0818, 0.27);
-  const lit = blend(poured, 0xffe2d2, 0.26);
-  const shine = blend(poured, 0xfff4ea, 0.66);
-  const heights = (c, most) =>
-    mound(
-      old.map((v) => +(v === c)),
-      cols,
-      rows,
-      most,
-    );
-  const rounds = heights(poured, Math.max(3, cols / 14));
-  const tops = heights(raised, 2);
+  const unit = Math.min(cols, rows) / 64;
+  const mask = (...list) => old.map((v) => +list.includes(v));
+  const lip = facing(mound(mask(poured), cols, rows, 3.6 * unit), cols, 0.62);
+  const dish = mound(mask(floor, raised, sunk, cut), cols, rows, 9 * unit, 3);
+  const bowl = facing(
+    dish.map((v) => -v),
+    cols,
+    0.34,
+  );
+  const design = facing(mound(mask(raised), cols, rows, Math.max(1.5, 2.8 * unit), 1), cols, 0.7);
+  const line = tint(poured);
   for (let y = 0; y < rows; y++) {
     for (let x = 0; x < cols; x++) {
       const p = y * cols + x;
-      const slope = (h) => {
-        const dx = (h[p + 1] ?? 0) - (h[p - 1] ?? 0);
-        const dy = (h[p + cols] ?? 0) - (h[p - cols] ?? 0);
-        // Above zero where the surface faces the light.
-        return dx * 0.36 + dy * 0.48;
-      };
-      if (old[p] === poured) {
-        const k = slope(rounds);
-        px[p] = k > 0.95 ? shine : k > 0.4 ? lit : k < -0.92 ? deep : k < -0.4 ? shade : poured;
-      } else if (old[p] === floor) {
-        const near = (c, dx, dy) => get(x + dx, y + dy) === c;
-        const under = near(raised, -1, -1) || near(raised, -1, 0) || near(raised, 0, -1);
-        const walled = near(poured, -1, 0) || near(poured, 0, -1) || near(poured, -1, -1);
-        const far = near(poured, -2, -2) || near(poured, 0, -2) || near(poured, -2, 0);
-        const facing = near(poured, 1, 0) || near(poured, 0, 1);
-        px[p] = walled || under ? deep : far ? shade : facing ? poured : floor;
-      } else if (old[p] === raised) {
-        const k = slope(tops);
-        px[p] = k > 0.45 ? shine : k < -0.45 ? shade : lit;
-      }
+      const near = (c, dx, dy) => get(x + dx, y + dy) === c;
+      const is = old[p];
+      if (is === line) px[p] = T[0];
+      else if (is === poured) {
+        const k = lip[p];
+        // The wet shine breaks into streaks along the crest.
+        const streak = Math.sin(Math.atan2(y - rows / 2, x - cols / 2) * 9) > -0.55;
+        px[p] = T[k > 0.94 && streak ? 6 : k > 0.82 ? 5 : k > 0.68 ? 4 : k > 0.34 ? 3 : k > 0.02 ? 2 : 1];
+      } else if (is === floor) {
+        const cast = near(raised, -1, -1) || near(raised, -1, 0) || near(raised, 0, -1);
+        const k = bowl[p];
+        const walled = k < 0.5 && (near(poured, -1, 0) || near(poured, 0, -1));
+        px[p] = T[walled || cast ? 1 : k < 0.44 ? 2 : k > 0.76 ? 4 : 3];
+      } else if (is === raised) {
+        const k = design[p];
+        px[p] = T[k > 0.86 ? 6 : k > 0.42 ? 5 : k > 0.16 ? 4 : 3];
+      } else if (is === sunk) px[p] = T[near(raised, -1, 0) || near(raised, 0, -1) ? 1 : 2];
+      else if (is === cut) px[p] = T[2];
+      // Lines between the parts of a small coat of arms.
+      else if (is !== CLEAR && is !== INK) px[p] = T[1];
     }
   }
 }

@@ -311,9 +311,13 @@ export class Paint {
   get defsMarkup() {
     return [...this.defs.values()].join('');
   }
-  /** A user's own colour for this element, if they poured one. */
+  /**
+   * A user's own colour for this element, if they poured one. Symbols in a group
+   * are numbered, "charges.0" and so on. A fill for "charges" covers them all.
+   */
   over(key, t) {
-    return (!this.pass || this.styleId === 'metal') && this.fills[key] ? this.fills[key] : t;
+    if (this.pass && this.styleId !== 'metal') return t;
+    return this.fills[key] || this.fills[key.replace(/\.\d+$/, '')] || t;
   }
   tag(key, unit) {
     return this.pick ? ` data-k="${key}"${unit ? ` data-s="${f(unit)}"` : ''}` : '';

@@ -1,6 +1,8 @@
 // Small DOM kit: elements, icons and the controls every panel shares.
-import { CHARGES, TINCTURES } from '../core/index.js';
+import { CHARGES, SOLIDS, TINCTURES, nearestTincture } from '../core/index.js';
 import { virtual } from './virtual.js';
+import { openPicker } from './picker.js';
+import { info } from './glossary.js';
 
 export const $ = (id) => document.getElementById(id);
 /** Capital first letter. */
@@ -57,6 +59,10 @@ const ICONS = {
   reset: 'M4 4v6h6M4.500 10A8 8 0 1 1 4 14',
   search: 'M10.500 4a6.500 6.500 0 1 0 0 13 6.500 6.500 0 0 0 0-13M15.500 15.500 21 21',
   edit: 'm4 20 1-4L16 5l3 3L8 19z',
+  info: 'M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18M12 11v5.500M12 7.600v.1',
+  dropper: 'm14 6 4 4M16 8l-9 9-3 1 1-3 9-9M13 5l2-2a2.100 2.100 0 0 1 3 0l3 3a2.100 2.100 0 0 1 0 3l-2 2z',
+  star: 'm12 3 2.700 5.600 6.100.800-4.500 4.200 1.100 6.100L12 16.800l-5.400 2.900 1.100-6.100-4.500-4.200 6.100-.800z',
+  filter: 'M4 5h16l-6 7.500V19l-4 2v-8.500z',
   flip: 'M12 3v18M9 7l-6 10h6zM15 7l6 10h-6z',
   spin: 'M4 12a8 4 0 1 0 5-3.700M9 4v5h5',
 };
@@ -75,22 +81,25 @@ export function icon(name) {
 export const iconButton = (name, label, onclick, props = {}) =>
   h('button.icon', { type: 'button', 'aria-label': label, title: label, onclick, ...props }, icon(name));
 
+/** A label with an (i) button after it, if there is a term to explain. */
+const titled = (label, term) => (term ? h('span.lab', {}, label, info(term)) : label);
+
 let n = 0;
 /** One labelled row. The control gets a stable id so focus survives a redraw. */
-const row = (label, control, hint, after) => {
+const row = (label, control, hint, after, term) => {
   control.id ||= `c${n++}`;
   const id = `${control.id}-hint`;
   if (hint) control.setAttribute('aria-describedby', id);
   return h(
     'div.row',
     {},
-    h('label', { htmlFor: control.id }, label),
+    titled(h('label', { htmlFor: control.id }, label), term),
     h('div.with', {}, control, after),
     hint && h('p.hint', { id }, hint),
   );
 };
 /** A labelled menu. `list` holds [value, name], or [group, [...]] for groups. */
-export function select(id, label, list, value, onpick, { any = 'Any', hint, disabled, after } = {}) {
+export function select(id, label, list, value, onpick, { any = 'Any', hint, disabled, after, term } = {}) {
   const opt = ([v, name]) =>
     Array.isArray(name)
       ? h('optgroup', { label: v }, name.map(opt))
@@ -103,7 +112,7 @@ export function select(id, label, list, value, onpick, { any = 'Any', hint, disa
   );
   s.value = value ?? '';
   if (any !== null && value) s.classList.add('set');
-  return row(label, s, hint, after);
+  return row(label, s, hint, after, term);
 }
 /** `live` runs while dragging, `done` once on release. */
 export function slider(id, label, { min, max, step, value, base = value, unit = '', hint }, live, done) {
@@ -188,19 +197,32 @@ export const segment = (label, list, value, onpick, cls = '') =>
       ),
     ),
   );
-/** A colour picker. live() runs while choosing, done() at the end. */
+/** A button that opens the colour picker. live() runs while choosing, done() at the end. */
 export function colour(id, label, value, live, done) {
-  const c = h('input.well', {
-    id: `f-${id}`,
-    value,
-    'aria-label': label,
-    title: label,
-    oninput: () => live(c.value),
-    onchange: () => done(c.value),
-  });
-  c.setAttribute('type', 'color');
-  c.value = value;
-  return c;
+  const b = h(
+    'button.well',
+    {
+      type: 'button',
+      id: `f-${id}`,
+      'aria-label': `${label}, ${value}`,
+      'aria-haspopup': 'dialog',
+      title: label,
+      onclick: () =>
+        openPicker(b, {
+          title: label,
+          value,
+          live: (v) => {
+            // The panel may have been redrawn since the picker opened.
+            ($(b.id) ?? b).style.setProperty('--now', v);
+            live(v);
+          },
+          done,
+        }),
+    },
+    h('i.drop'),
+  );
+  b.style.setProperty('--now', value);
+  return b;
 }
 const PATTERN = {
   ermine:
@@ -208,36 +230,145 @@ const PATTERN = {
   vair: 'conic-gradient(from 45deg at 50% 50%, var(--a) 25%, var(--b) 0 50%, var(--a) 0 75%, var(--b) 0)',
   potent: 'repeating-conic-gradient(var(--a) 0 25%, var(--b) 0 50%) 0 0/50% 50%',
 };
-/** Tincture swatches. `pal` gives their colours. */
-export const swatches = (id, label, list, value, pal, onpick) =>
-  h(
-    'div.row.swrow',
-    {},
-    h('span', { id: `l-${id}` }, label),
-    h(
-      'div.sw',
-      { role: 'group', 'aria-labelledby': `l-${id}` },
-      list.map((t) => {
-        const T = TINCTURES[t];
-        const name = t === 'counterchanged' ? 'Counterchanged (field colours swapped)' : cap(T.name);
-        const b = h('button', {
-          type: 'button',
-          id: `s-${id}-${t}`,
-          title: name,
-          'aria-label': name,
-          'aria-pressed': String([value].flat().includes(t)),
-          onclick: () => onpick(t),
-        });
-        if (t === 'counterchanged') b.style.background = 'linear-gradient(135deg, #1c2320 50%, #f8f9f5 50%)';
-        else if (T.fur) {
-          b.style.setProperty('--a', pal[T.fur[0]]);
-          b.style.setProperty('--b', pal[T.fur[1]]);
-          b.style.background = PATTERN[T.cut];
-        } else b.style.background = pal[t];
-        return b;
-      }),
-    ),
+/** What the tinctures are called in everyday words. */
+const PLAIN = {
+  or: 'gold',
+  argent: 'silver, white',
+  gules: 'red',
+  azure: 'blue',
+  vert: 'green',
+  sable: 'black',
+  purpure: 'purple',
+  tenne: 'orange',
+  sanguine: 'blood red',
+  ermine: 'black on white',
+  erminois: 'black on gold',
+  ermines: 'white on black',
+  pean: 'gold on black',
+  vair: 'bells',
+  potent: 'crutches',
+  counterchanged: 'field swapped',
+};
+/** The CSS background that shows a tincture in a palette. */
+export function tinctureCss(t, pal) {
+  if (t === 'counterchanged') return 'linear-gradient(135deg, #1c2320 50%, #f8f9f5 50%)';
+  const T = TINCTURES[t];
+  if (!T.fur) return pal[t];
+  return PATTERN[T.cut].replaceAll('var(--a)', pal[T.fur[0]]).replaceAll('var(--b)', pal[T.fur[1]]);
+}
+const tinctureName = (t) => (t === 'counterchanged' ? 'Counterchanged' : cap(TINCTURES[t].name));
+/** The rows of the picker's list of heraldic colours. */
+const listed = (list, pal) => list.map((t) => [t, tinctureName(t), PLAIN[t], tinctureCss(t, pal)]);
+/**
+ * One row for the colour of a part of the arms. The button opens the picker,
+ * which offers any colour as well as the heraldic ones in `list`.
+ *   t     the tincture in the blazon, and `own` the user's own colour over it
+ *   pick  called with a tincture
+ *   live  called with a colour while it is dragged, `done` once it is settled
+ */
+export function dye(id, label, { list, t, own, pal, pick, live, done, term }) {
+  const start = own ?? (t === 'counterchanged' ? pal.argent : pal[TINCTURES[t].fur?.[0] ?? t]);
+  const b = h(
+    'button.dye',
+    {
+      type: 'button',
+      id: `s-${id}`,
+      'aria-haspopup': 'dialog',
+      'aria-describedby': `l-${id}`,
+      onclick: () =>
+        openPicker(b, {
+          title: label,
+          value: start,
+          names: listed(list, pal),
+          named: own ? null : t,
+          pick,
+          live: (v) => {
+            ($(b.id) ?? b).firstChild.style.background = v;
+            live(v);
+          },
+          done,
+        }),
+    },
+    h('i.drop', { style: `background:${own ?? tinctureCss(t, pal)}` }),
+    h('span', {}, own ? 'Custom' : tinctureName(t), h('small', {}, own ?? PLAIN[t])),
   );
+  return h('div.row', {}, titled(h('span', { id: `l-${id}` }, label), term), b);
+}
+/**
+ * A set of colours to keep to: a chip for each one, and a button to add more.
+ * Each is a tincture, with the user's own shade of it in `own` if they chose one.
+ * change(list, own) gets the new set.
+ */
+export function dyes(id, label, { list, own, pal, change, term }) {
+  /** Open the picker to replace tincture `was`, or to add one if it is null. */
+  const choose = (anchor, was) => {
+    let at = was;
+    const put = (t, hex) => {
+      const colours = { ...own };
+      delete colours[at];
+      delete colours[t];
+      if (hex) colours[t] = hex;
+      list = at && list.includes(at) ? list.map((x) => (x === at ? t : x)) : [...list, t];
+      own = colours;
+      at = t;
+      change(list, own);
+    };
+    const free = SOLIDS.filter((t) => t === was || !list.includes(t));
+    openPicker(anchor, {
+      title: was ? `Change ${tinctureName(was)}` : 'Add a colour',
+      value: was ? (own[was] ?? pal[was]) : pal[free[0]],
+      names: listed(free, pal),
+      named: was && !own[was] ? was : null,
+      pick: (t) => put(t),
+      // The nearest tincture that is still free stands for it in the blazon.
+      done: (hex) =>
+        put(
+          nearestTincture(
+            hex,
+            pal,
+            list.filter((t) => t !== at),
+          ),
+          hex,
+        ),
+    });
+  };
+  const chips = list.map((t) => {
+    const name = own[t] ? own[t] : tinctureName(t);
+    const b = h(
+      'button.dye',
+      { type: 'button', id: `s-${id}-${t}`, 'aria-haspopup': 'dialog', onclick: () => choose(b, t) },
+      h('i.drop', { style: `background:${own[t] ?? pal[t]}` }),
+      h('span', {}, name),
+    );
+    return h(
+      'span.dye-chip',
+      {},
+      b,
+      iconButton('close', `Remove ${name}`, () => {
+        const colours = { ...own };
+        delete colours[t];
+        change(
+          list.filter((x) => x !== t),
+          colours,
+        );
+      }),
+    );
+  });
+  const add =
+    list.length < SOLIDS.length &&
+    h(
+      'button.add-dye',
+      { type: 'button', id: `s-${id}-add`, 'aria-haspopup': 'dialog', onclick: () => choose(add, null) },
+      icon('plus'),
+      list.length ? 'Add' : 'Add a colour',
+    );
+  return h(
+    'div.row.dyes-row',
+    {},
+    titled(h('span', { id: `l-${id}` }, label), term),
+    h('div.dyes', { role: 'group', 'aria-labelledby': `l-${id}` }, chips, add),
+  );
+}
 /** A small picture of a symbol from the library. */
 export function glyph(id) {
   const c = CHARGES[id];
@@ -252,11 +383,11 @@ export function glyph(id) {
 /** The name of a symbol, for menus. */
 export const chargeName = (id) => cap(CHARGES[id].one);
 /** A button that shows a symbol and opens the picker. */
-export const symbolButton = (id, label, value, onclick) =>
+export const symbolButton = (id, label, value, onclick, term) =>
   h(
     'div.row',
     {},
-    h('span', { id: `l-${id}` }, label),
+    titled(h('span', { id: `l-${id}` }, label), term),
     h(
       'button.symbol',
       { type: 'button', id: `y-${id}`, onclick, 'aria-describedby': `l-${id}` },
@@ -461,5 +592,13 @@ export function fold(id, title, ...kids) {
   );
   return d;
 }
-/** A titled block in a panel. */
-export const section = (title, ...kids) => h('section.block', {}, h('h3', {}, title), ...kids);
+/** A titled block in a panel. `title` may be [title, term] to add an (i) button. */
+export const section = (title, ...kids) => {
+  const [name, term] = [title].flat();
+  return h(
+    'section.block',
+    {},
+    term ? h('div.lab', {}, h('h3', {}, name), info(term)) : h('h3', {}, name),
+    ...kids,
+  );
+};
