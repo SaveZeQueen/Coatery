@@ -1,0 +1,28 @@
+{
+  "name": "coatery",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Procedural heraldry: a grammar that grows coats of arms and renders them as SVG shields, banners, flags, badges, icons and wax seals, in 2D and 3D.",
+  "type": "module",
+  "exports": "./src/core/index.js",
+  "bin": {
+    "coatery": "bin/coatery.js"
+  },
+  "scripts": {
+    "dev": "vite",
+    "build": "vite build",
+    "preview": "vite preview",
+    "test": "node --test \"test/*.test.js\"",
+    "coatery": "node bin/coatery.js"
+  },
+  "dependencies": {
+    "@fontsource/alegreya-sans": "^6.0.2",
+    "@fontsource/grenze": "^6.0.2",
+    "@fontsource/grenze-gotisch": "^6.0.2",
+    "three": "^0.188.0"
+  },
+  "devDependencies": {
+    "@resvg/resvg-js": "^2.6.2",
+    "vite": "^8.4.6"
+  }
+}

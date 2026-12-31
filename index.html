@@ -1,0 +1,76 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Coatery</title>
+  <meta name="description" content="Grow coats of arms from a heraldic grammar and see them as shields, banners, flags, badges, icons and wax seals in 3D.">
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 24'%3E%3Cpath d='M0 0h20v10c0 7-5 11-10 14C5 21 0 17 0 10z' fill='%231f4e9e'/%3E%3Cpath d='M0 0h6l14 16-3 4L0 3z' fill='%23e8b923'/%3E%3C/svg%3E">
+</head>
+<body>
+  <header class="top">
+    <h1 class="mark">Coatery</h1>
+    <nav class="seg" aria-label="Page">
+      <button type="button" data-page="bench">One coat</button>
+      <button type="button" data-page="roll">Roll of arms</button>
+    </nav>
+    <div class="save" role="group" aria-label="Save">
+      <button type="button" id="save-svg">Save SVG</button>
+      <button type="button" id="save-png">Save PNG</button>
+      <button type="button" id="save-glb">Save 3D model</button>
+      <button type="button" id="copy-link">Copy link</button>
+    </div>
+  </header>
+
+  <div class="layout">
+    <aside class="panel" aria-label="Choices">
+      <div class="grant">
+        <button type="button" id="grant" class="primary">Grant new arms</button>
+        <button type="button" id="undo" title="Go back to the previous arms">Back</button>
+      </div>
+      <label class="row"><span>Seed</span><input id="seed" type="text" spellcheck="false" autocomplete="off" maxlength="80"></label>
+
+      <fieldset><legend>Look</legend><div id="look"></div></fieldset>
+      <fieldset>
+        <legend>Grammar</legend>
+        <p id="override" hidden>These arms follow the blazon you wrote. <button type="button" id="release" class="link">Let the grammar decide again</button></p>
+        <div id="grammar"></div>
+        <div class="row tinct"><span id="tinct-label">Tinctures</span><div id="tinctures" role="group" aria-labelledby="tinct-label"></div></div>
+        <label class="check"><input type="checkbox" id="strict"> Keep the rule of tincture</label>
+        <button type="button" id="clear" class="link">Clear all choices</button>
+      </fieldset>
+    </aside>
+
+    <main id="bench">
+      <section class="stage" aria-label="Preview">
+        <canvas id="gl" tabindex="0" aria-label="3D view. Drag to turn, scroll to zoom."></canvas>
+        <div id="flat" hidden></div>
+        <div class="seg float" role="group" aria-label="View">
+          <button type="button" data-view="3d">3D</button>
+          <button type="button" data-view="2d">Drawing</button>
+        </div>
+        <p id="stage-note" role="status" hidden></p>
+      </section>
+      <div class="forms" id="forms" role="group" aria-label="Form"></div>
+      <section class="legend">
+        <div class="names">
+          <label><span class="sr">Name</span><input id="name" class="name" type="text" maxlength="60" spellcheck="false" autocomplete="off"></label>
+          <label><span class="sr">Motto</span><input id="motto" class="motto" type="text" maxlength="60" spellcheck="false" autocomplete="off"></label>
+        </div>
+        <label class="blazon"><span>Blazon. Edit it and the arms follow.</span>
+          <textarea id="blazon" rows="3" spellcheck="false" aria-describedby="blazon-error"></textarea>
+        </label>
+        <p id="blazon-error" role="alert"></p>
+      </section>
+    </main>
+
+    <main id="roll" hidden>
+      <div class="roll-head"><h2>Roll of arms</h2><p>Every coat here follows your choices on the left. Pick one to open it.</p></div>
+      <div id="roll-grid"></div>
+      <button type="button" id="more">Show more</button>
+    </main>
+  </div>
+  <div id="toast" role="status"></div>
+  <script type="module" src="/src/app/main.js"></script>
+</body>
+</html>

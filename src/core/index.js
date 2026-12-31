@@ -1,0 +1,32 @@
+// Coatery's public API. No dependencies and no DOM: runs in Node and browsers.
+import { Rng } from './rng.js';
+import { growCoat, emblem } from './grammar.js';
+import { write, read } from './blazon.js';
+import { makeName, makeMotto } from './names.js';
+
+/**
+ * Grow a design from a seed. The same seed and options always give the same
+ * design. Options (all optional): complexity 1-5, field, ordinary, line,
+ * charge, count, theme, edge, marshal, tinctures, strict, blazon, name, motto.
+ */
+export function generate(seed, options = {}) {
+  const rng = new Rng(seed);
+  const complexity = options.complexity ?? rng.fork('complexity').weighted([[2, 1], [4, 2], [5, 3], [3, 4], [1, 5]]);
+  const coat = options.blazon ? read(options.blazon) : growCoat(rng, { ...options, complexity });
+  return {
+    seed: String(seed),
+    name: options.name || makeName(rng.fork('name'), emblem(coat)),
+    motto: options.motto || makeMotto(rng.fork('motto')),
+    coat,
+    blazon: write(coat),
+  };
+}
+export { render, pickShape, pickLook } from './render.js';
+export { write as writeBlazon, read as readBlazon, BlazonError } from './blazon.js';
+export { DIVISIONS, VARIATIONS, ORDINARIES, PERIPHERALS, emblem, tincturesOf } from './grammar.js';
+export { TINCTURES, SOLIDS, METALS, COLOURS, FURS, PALETTES } from './tinctures.js';
+export { CHARGES, CHARGE_IDS, THEMES } from './charges.js';
+export { SHAPES, FORMS } from './shapes.js';
+export { STYLES } from './styles.js';
+export { LINES } from './geom.js';
+export { Rng } from './rng.js';
