@@ -38,7 +38,7 @@ That's all it takes. It shows up in the generator, the symbol picker, the filter
 ## Using the site
 
 - **Create** is the editor. The space bar rolls new arms. Pick a part of the drawing to recolour or drag it, or use the fill tool to paint areas. Every colour opens a picker with any shade you like and the heraldic colours by name. The (i) buttons explain what each part is. Ctrl+Z undoes.
-- **Explore** shows new coats in batches, up to 480 in a set. Filter by symbol, theme, pattern, colours and more. Switch it to **Historic arms** to see 31 real ones, such as Capet, Habsburg and Scotland, drawn from their blazons. Some are simplified: a few details of the originals are not in the library yet.
+- **Explore** shows new coats in batches, up to 480 in a set. Filter by symbol, theme, pattern, colours and more. Switch it to **Historic arms** to see 36 real ones, such as England, Habsburg and Denmark, drawn from their blazons. Some are simplified: a few details of the originals are not in the library yet.
 - **Library** keeps the coats you save. They live in your browser only, so save a backup now and then. Clearing the site's data removes them.
 - **Share** gives you a link or a short code that brings back exactly the same coat, edits included. A plain seed works too. Fonts you upload are not included.
 - **Export** saves SVG, PNG up to 4096 pixels, a GLB model, or a picture of the 3D view.
@@ -106,7 +106,7 @@ Files go to `out/`, with an `index.json` that lists every name, motto and blazon
 | Outlines        | 16 shields, 7 banners, 6 flags, 9 badges, 5 icons, 3 seals, 6 board pieces                                         |
 | Fields          | plain, 6 furs, 12 divisions, 11 patterns, strewn with symbols                                                      |
 | Bands and edges | 16 bands, 6 edges, 12 line styles                                                                                  |
-| Symbols         | 152, all drawn in code, including fantasy classes, peoples and creatures                                           |
+| Symbols         | 154, all drawn in code, including fantasy classes, peoples and creatures                                           |
 | Styles          | 23, from painted metal to pen, pencil, engraving, stickers and stamps, plus pixel art                              |
 | Borders         | 13: eight plants, an illuminated frame, knotwork, corners, beads, rope                                             |
 | Wax             | round, dripping, poured, overflowing, splattered                                                                   |

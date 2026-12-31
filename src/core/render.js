@@ -176,8 +176,16 @@ function simple(coat, poly, P, K) {
 /** A single tincture to stand in for "counterchanged". */
 const solid = (t, field) => (t === 'counterchanged' ? [field.t].flat().at(-1) : t);
 
+/** Beasts much longer than they are tall, and their height for a width of 1. */
+const LONG = { 'lion-passant': 0.7, 'lion-passant-guardant': 0.7 };
 /** Places for a group of charges, as large as the outline allows. */
 function fitted(g, Q, margin) {
+  const flat = LONG[g.charge];
+  if (flat && g.arrange === 'in pale' && g.n > 1) {
+    // Lay them out on a taller shield, where a long beast takes up a square.
+    const tall = Q.poly.map(([x, y]) => [x, y / flat]);
+    return fit(tall, g.n, g.arrange, margin + Q.S * 0.025).map(({ x, y, s }) => ({ x, y: y * flat, s }));
+  }
   const slots = fit(Q.poly, g.n, g.arrange, margin + Q.S * 0.035);
   // A lone tall or wide charge may use more of the outline than a square would.
   const c = CHARGES[g.charge];

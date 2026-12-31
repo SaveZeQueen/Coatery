@@ -26,7 +26,7 @@ const SYMBOLS =
   'lion dragon-head griffin wolf owl stag phoenix kraken unicorn raven crossed-swords greataxe bow shield wizard-hat spellbook potion hood lute d20 rune-stone elf dwarf orc goblin tiefling dragonborn undead castle ship skull rose sunflower oak fleur-de-lis hourglass'.split(
     ' ',
   );
-const REAL = 'capet castile habsburg austria warwick luxembourg douglas brittany'.split(' ');
+const REAL = 'plantagenet capet castile habsburg austria luxembourg douglas brittany'.split(' ');
 /**
  * The parts shown on the diagram: the term, how its keys in the drawing begin,
  * and where the pin goes across and down that part.

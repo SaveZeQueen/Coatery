@@ -24,6 +24,37 @@ export const FAMOUS = {
     blazon: 'Azure semy of fleurs-de-lis Or, a bend gules',
     note: 'Another branch of the French royal family, marked by a red diagonal band.',
   },
+  plantagenet: {
+    name: 'House of Plantagenet',
+    who: 'Kings of England',
+    blazon: 'Gules, three lions passant guardant in pale Or',
+    note: 'The three lions of England, used since Richard the Lionheart. Passant guardant means walking, with the face turned to you.',
+  },
+  tudor: {
+    name: 'House of Tudor',
+    who: 'Kings and queens of England',
+    blazon:
+      'Quarterly: 1st and 4th, Azure, three fleurs-de-lis Or; 2nd and 3rd, Gules, three lions passant guardant in pale Or',
+    note: 'English kings claimed the throne of France, so the French lilies stand in the first quarter.',
+  },
+  normandy: {
+    name: 'Normandy',
+    who: 'Arms given to the dukes of Normandy',
+    blazon: 'Gules, two lions passant guardant in pale Or',
+    note: 'The same lions as England, but only two. The region still uses them.',
+  },
+  denmark: {
+    name: 'Denmark',
+    who: 'Kings of Denmark',
+    blazon: 'Or semy of hearts gules, three lions passant in pale azure',
+    note: 'The real lions wear crowns, and there are nine hearts set beside them.',
+  },
+  gwynedd: {
+    name: 'Gwynedd',
+    who: 'Princes of Gwynedd in Wales',
+    blazon: 'Quarterly Or and gules, four lions passant guardant counterchanged',
+    note: 'Counterchanged means each lion takes the colour of the quarter next to it.',
+  },
   savoy: {
     name: 'House of Savoy',
     who: 'Counts and dukes of Savoy, later kings of Italy',

@@ -119,3 +119,62 @@ B('griffin', 'griffin segreant', 'griffins segreant', ['beast', 'fantasy', 'arca
 B('unicorn', 'unicorn rampant', 'unicorns rampant', ['beast', 'fantasy', 'faith'], { head: horse(true), foot: 'hoof', tail: flowing, shag: 0, bulk: 0.9 }, { weight: 1 });
 B('pegasus', 'pegasus rampant', 'pegasi rampant', ['beast', 'fantasy', 'air'], { head: horse(false), foot: 'hoof', tail: flowing, shag: 0, bulk: 0.9, wing: true }, { weight: 0.7 });
 B('stag', 'stag springing', 'stags springing', ['beast', 'nature'], { head: horse(false, true), foot: 'hoof', tail: stub, shag: 0, bulk: 0.88 }, { weight: 0.9 });
+
+// ---- Walking lions ----
+/** A lion's face seen from the front, inside a ring of mane, centred on 0,0. */
+const FACE = {
+  parts: [
+    circle(0, 0, 17),
+    ...Array.from({ length: 15 }, (_, i) => move(S([[-5, 0, 1], [-4.4, 5], [1.5, 13 + (i % 2) * 2.5, 1], [4.8, 4.5], [5, 0, 1]]), 14 * Math.cos((2 * PI * i) / 15), 14 * Math.sin((2 * PI * i) / 15), 1, (2 * PI * i) / 15 - PI / 2)),
+  ],
+  detail: [
+    // Ears, brows, eyes, nose and mouth, then the edge of the mane.
+    circle(-9.5, -11.5, 2.7), circle(9.5, -11.5, 2.7),
+    mark([-10, -5.5, 0], [-6, -7.5, 2], [-2.4, -5, 0]), mark([10, -5.5, 0], [6, -7.5, 2], [2.4, -5, 0]),
+    circle(-5.6, -2.8, 2), circle(5.6, -2.8, 2),
+    S([[-4, 2.4, 1], [4, 2.4, 1], [0, 6.8, 1]]),
+    mark([-7, 9.5, 0], [-3.4, 10.4, 1.7], [0, 6.4, 0.8]), mark([7, 9.5, 0], [3.4, 10.4, 1.7], [0, 6.4, 0.8]),
+    mark([-12.5, -4, 0], [-13, 4, 1.8], [-9, 11, 0]), mark([12.5, -4, 0], [13, 4, 1.8], [9, 11, 0]),
+  ],
+  accent: [S([[-2.6, 10.4, 1], [2.6, 10.4, 1], [2.3, 15], [0, 17], [-2.3, 15]])],
+};
+/** A lion walking to the left with one forepaw raised, and its tail over its back. */
+function walking(head) {
+  const legs = [
+    [[-17, 4, 17], [-32, 13, 11.5], [-43, 10, 7.8], [-50, 3, 7.4]],
+    [[-13, 6, 17], [-15, 16, 11], [-11, 25, 7.8], [-13, 32, 7.2], [-20, 33, 7.4]],
+    [[25, 4, 21], [17, 14, 14], [21, 22, 8.6], [15, 31, 7.2], [7, 33, 7.4]],
+    [[29, 3, 23], [36, 12, 16], [42, 21, 8.8], [38, 31, 7.2], [30, 33, 7.4]],
+  ];
+  const parts = [
+    S([[-28, -4], [-24, -15], [-8, -15], [10, -11], [27, -14], [38, -7], [39, 6], [29, 13], [11, 7], [-5, 12], [-20, 15], [-28, 8]]),
+    ...legs.map((l) => limb(l, 9)),
+    limb([[34, -4, 7], [46, -4, 5.6], [51, -13, 5], [43, -21, 4.8], [31, -19, 4.8], [21, -23, 4.8]], 9),
+    move(S([[-3, 2], [-8, -4, 1], [-4, -7], [-7, -15, 1], [-1, -13], [3, -23, 1], [6, -12], [13, -14, 1], [8, -4], [11, 2, 1], [3, 3]]), 21, -23, 0.74, -1.05),
+    ...tufts(legs[1], { n: 3, len: 6, sides: [1], from: 0.15, to: 0.5 }),
+    ...tufts(legs[2], { n: 3, len: 6, sides: [-1], from: 0.3, to: 0.62 }),
+    ...tufts(legs[3], { n: 3, len: 6.5, sides: [-1], from: 0.25, to: 0.6 }),
+  ];
+  const accent = [];
+  for (const [x, y, a] of [[-52.5, 0.5, -2.35], [-23, 33.5, 3.1], [4, 33.5, 3.1], [27, 33.5, 3.1]]) {
+    parts.push(...paw(x + 1.5, y, a));
+    accent.push(...claws(x - 2, y + (a < 0 ? -2 : 0), a, 0.76));
+  }
+  const detail = [
+    mark([-8, -9, 0], [-4, 0, 1.8], [-8, 9, 0]), mark([2, -8, 0], [5, -2, 1.6], [3, 5, 0]), mark([10, -7, 0], [13, -1, 1.6], [11, 5, 0]),
+    mark([20, -8, 0], [17, 2, 2.2], [23, 11, 0]), mark([33, 6, 0], [36, 13, 1.7], [40, 18, 0]), mark([-14, 11, 0], [-15, 16, 1.7], [-12, 22, 0]), mark([-24, 9, 0], [-31, 12, 1.7], [-38, 9, 0]),
+  ];
+  for (const k of ['parts', 'detail', 'accent']) ({ parts, detail, accent })[k].push(...head[k]);
+  return [parts, { detail, accent }];
+}
+/** Move and scale all the parts of a head. */
+const put = (H, x, y, s) => Object.fromEntries(['parts', 'detail', 'accent'].map((k) => [k, H[k].map((p) => move(p, x, y, s))]));
+// A weight of 0 keeps these out of random coats, so arms that people have
+// already shared by seed stay as they are. They can be chosen and blazoned.
+for (const [id, tail, head] of [
+  ['lion-passant', 'passant', put(LION(), -22, 6, 0.68)],
+  ['lion-passant-guardant', 'passant guardant', put(FACE, -31, -13, 0.86)],
+]) {
+  const [parts, o] = walking(head);
+  def(id, `lion ${tail}`, `lions ${tail}`, ['beast', 'martial'], parts, { ...o, weight: 0 });
+}

@@ -73,6 +73,8 @@ const ADJ = [
 const PLAIN = {
   'stag-head': 'Stag',
   'wolf-head': 'Wolf',
+  'lion-passant': 'Lion',
+  'lion-passant-guardant': 'Lion',
   'boar-head': 'Boar',
   'horse-head': 'Horse',
   'bull-head': 'Bull',
