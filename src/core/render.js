@@ -1216,7 +1216,14 @@ const FORM = {
     }
     if (crest) {
       const y = cap - ch - 44;
-      out.push(charges({ charge: Q.crest, t: met }, [{ x: 0, y, s: 94 }], P, { bg: 'sable', key: 'crest' }));
+      // A long beast is shorter than the space for a crest, so lower it onto its feet.
+      const drop = LONG[Q.crest] ? (98 - CHARGES[Q.crest].h) * 0.47 : 0;
+      out.push(
+        charges({ charge: Q.crest, t: met }, [{ x: 0, y: y + drop, s: 94 }], P, {
+          bg: 'sable',
+          key: 'crest',
+        }),
+      );
       grow(ext, [
         [-48, y - 49],
         [48, y],
