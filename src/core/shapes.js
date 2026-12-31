@@ -78,6 +78,15 @@ export const SHAPES = {
     ['vesica', 'Vesica', 'M130 26C176 60 198 94 198 130C198 166 176 200 130 234C84 200 62 166 62 130C62 94 84 60 130 26Z', 0.8],
     ['signet', 'Signet', 'M84 44H176L216 84V176L176 216H84L44 176V84Z', 1],
   ]),
+  token: set(220, 300, [
+    ['coin', 'Coin', ellipse(110, 110, 106, 106), 2],
+    ['hex', 'Hex tile', ngon(6, 109), 1.6],
+    ['square', 'Square tile', 'M22 4H198L216 22V198L198 216H22L4 198V22Z', 1],
+    ['counter', 'Shield counter', 'M14 6H206V112C206 166 166 196 110 216C54 196 14 166 14 112Z', 1],
+    ['octagon', 'Octagon', ngon(8, 109, PI / 8), 0.7],
+    ['standee', 'Standing piece', 'M14 296V104C14 44 52 6 110 4C168 6 206 44 206 104V296Z', 1.4],
+  ]),
 };
+for (const s of Object.values(SHAPES.token)) if (s.id !== 'standee') s.h = 220;
 SHAPES.arms = SHAPES.shield;
-export const FORMS = ['shield', 'arms', 'banner', 'flag', 'badge', 'icon', 'seal'];
+export const FORMS = ['shield', 'arms', 'banner', 'flag', 'badge', 'icon', 'seal', 'token'];

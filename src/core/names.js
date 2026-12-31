@@ -21,6 +21,7 @@ const place = (r) => {
 const beastName = (id) => {
   if (PLAIN[id]) return PLAIN[id];
   if (id.startsWith('cross')) return 'Cross';
+  if (CHARGES[id]?.noun) return CHARGES[id].noun;
   const w = CHARGES[id]?.one.split(' ') ?? ['Shield'];
   return cap(w[0]);
 };

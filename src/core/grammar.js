@@ -93,8 +93,10 @@ class Grower {
     if (this.opt.charge && CHARGES[this.opt.charge]) return this.opt.charge;
     let ids = CHARGE_IDS;
     if (this.opt.theme) ids = ids.filter((c) => CHARGES[c].tags.includes(this.opt.theme));
-    const fine = new Set(['wyvern', 'lion', 'ship', 'eagle', 'spider', 'harp', 'thistle', 'garb', 'castle']);
-    return rng.weighted(ids.map((c) => [CHARGES[c].weight * (small && fine.has(c) ? 0.25 : 1), c]));
+    const fine = new Set(['wyvern', 'lion', 'ship', 'eagle', 'spider', 'harp', 'thistle', 'garb', 'castle', 'bear', 'wolf', 'griffin', 'unicorn', 'pegasus', 'stag', 'phoenix', 'dragon-head']);
+    // Adventuring symbols stay rarer than classic charges until a theme asks for them.
+    const rare = (c) => (!this.opt.theme && CHARGES[c].tags.some((t) => t === 'class' || t === 'people') ? 0.4 : 1);
+    return rng.weighted(ids.map((c) => [CHARGES[c].weight * rare(c) * (small && fine.has(c) ? 0.25 : 1), c]));
   }
 
   coat(depth = 0) {

@@ -252,3 +252,74 @@ export function along(poly, a, b, n, size, margin = 0) {
     return { x, y, s };
   });
 }
+
+// ---- Contours and shading strokes ----
+/** Closed outlines where f(x, y) crosses zero (inside is positive). */
+export function contour(f, x0, y0, x1, y1, step = 2) {
+  const nx = Math.ceil((x1 - x0) / step), ny = Math.ceil((y1 - y0) / step), W = nx + 1, v = new Float64Array(W * (ny + 1));
+  for (let j = 0; j <= ny; j++) for (let i = 0; i <= nx; i++) v[j * W + i] = f(x0 + i * step, y0 + j * step) || 1e-9;
+  return march(v, W, ny + 1).map((l) => l.map(([x, y]) => [x0 + x * step, y0 + y * step]));
+}
+const CASES = { 1: [[3, 0]], 2: [[0, 1]], 3: [[3, 1]], 4: [[1, 2]], 5: [[3, 0], [1, 2]], 6: [[0, 2]], 7: [[3, 2]], 8: [[2, 3]], 9: [[2, 0]], 10: [[0, 1], [2, 3]], 11: [[2, 1]], 12: [[1, 3]], 13: [[1, 0]], 14: [[0, 3]] };
+/** Marching squares over a W x H grid of signed values. Loops in grid units. */
+export function march(v, W, H) {
+  const next = new Map(), pt = new Map();
+  // Edge ids: 2 * node for the edge to the right, 2 * node + 1 for the edge down.
+  const cross = (id) => {
+    if (pt.has(id)) return;
+    const n = id >> 1, m = id & 1 ? n + W : n + 1, t = v[n] / (v[n] - v[m]), x = n % W, y = (n / W) | 0;
+    pt.set(id, id & 1 ? [x, y + t] : [x + t, y]);
+  };
+  for (let y = 0; y < H - 1; y++) for (let x = 0; x < W - 1; x++) {
+    const n = y * W + x, id = (v[n] > 0 ? 1 : 0) | (v[n + 1] > 0 ? 2 : 0) | (v[n + W + 1] > 0 ? 4 : 0) | (v[n + W] > 0 ? 8 : 0);
+    if (!id || id === 15) continue;
+    const e = [2 * n, 2 * (n + 1) + 1, 2 * (n + W), 2 * n + 1];
+    for (const [p, q] of CASES[id]) { cross(e[p]); cross(e[q]); next.set(e[p], e[q]); }
+  }
+  const loops = [];
+  while (next.size) {
+    const loop = [];
+    let [k, to] = next.entries().next().value;
+    while (to !== undefined) { next.delete(k); loop.push(pt.get(k)); k = to; to = next.get(k); }
+    if (loop.length > 5) loops.push(loop);
+  }
+  return loops;
+}
+/** Round off a closed polygon by corner cutting. */
+export const chaikin = (p, n = 1) => (n ? chaikin(p.flatMap(([x, y], i) => { const [u, v] = p[(i + 1) % p.length]; return [[x * 0.75 + u * 0.25, y * 0.75 + v * 0.25], [x * 0.25 + u * 0.75, y * 0.25 + v * 0.75]]; }), n - 1) : p);
+
+const inside = (p, x, y) => {
+  let c = false;
+  for (let i = 0, j = p.length - 1; i < p.length; j = i++) if (p[i][1] > y !== p[j][1] > y && x < ((p[j][0] - p[i][0]) * (y - p[i][1])) / (p[j][1] - p[i][1]) + p[i][0]) c = !c;
+  return c;
+};
+/**
+ * Engraver's strokes: tapering lines that run in from the shaded side of a
+ * shape. Outward normals follow the winding, so holes shade correctly too.
+ */
+export function strokes(polys, { gap = 2.2, len = 12, w = 0.9, lean = 0.6, seed = 1, reach = 0.25, light = [-0.55, -0.83] } = {}) {
+  let s = seed * 7919 + 17;
+  const rnd = () => ((s = (s * 16807) % 2147483647) / 2147483647), out = [];
+  const box = polys.map(bbox);
+  polys.forEach((p, pi) => {
+    const hole = area(p) < 0;
+    let walk = gap * rnd();
+    for (let i = 0; i < p.length; i++) {
+      const [ax, ay] = p[i], [bx, by] = p[(i + 1) % p.length], l = Math.hypot(bx - ax, by - ay);
+      if (l < 1e-6) continue;
+      const nx = (by - ay) / l, ny = -(bx - ax) / l, shade = (reach - (nx * light[0] + ny * light[1])) / (1 + reach);
+      for (; walk < l; walk += gap * (0.75 + 0.5 * rnd())) {
+        if (shade < 0.12) continue;
+        const x = ax + ((bx - ax) * walk) / l, y = ay + ((by - ay) * walk) / l;
+        if (polys.some((q, j) => { const b = box[j]; return j !== pi && area(q) > 0 && x > b.x && x < b.x + b.w && y > b.y && y < b.y + b.h && inside(q, x - nx * 0.05, y - ny * 0.05) && inside(q, x + nx * 0.4, y + ny * 0.4); })) continue;
+        const c = Math.cos(lean), n = Math.sin(lean), dx = -(nx * c - ny * n), dy = -(nx * n + ny * c);
+        let r = len * shade * (0.45 + 0.75 * rnd());
+        if (!hole) for (let k = 0; k < 4 && !inside(p, x + dx * r * 1.3, y + dy * r * 1.3); k++) r *= 0.6;
+        const t = w * (0.6 + 0.5 * shade) * 0.5, bend = r * 0.12;
+        out.push([[x + ny * t - dx * 0.5, y - nx * t - dy * 0.5], [x + dx * r * 0.5 - dy * bend + ny * t * 0.7, y + dy * r * 0.5 + dx * bend - nx * t * 0.7], [x + dx * r, y + dy * r], [x + dx * r * 0.5 - dy * bend - ny * t * 0.7, y + dy * r * 0.5 + dx * bend + nx * t * 0.7], [x - ny * t - dx * 0.5, y + nx * t - dy * 0.5]]);
+      }
+      walk -= l;
+    }
+  });
+  return out;
+}

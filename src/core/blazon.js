@@ -59,7 +59,7 @@ const COMMON = {
   "stag's head": 'stag-head', "stags' heads": 'stag-head', "wolf's head": 'wolf-head', "wolves' heads": 'wolf-head', "boar's head": 'boar-head', "boars' heads": 'boar-head',
   "bull's head": 'bull-head', "bulls' heads": 'bull-head', "horse's head": 'horse-head', "horses' heads": 'horse-head', hand: 'hand', hands: 'hand', sun: 'sun', suns: 'sun',
   torch: 'torch', torches: 'torch', dragon: 'wyvern', dragons: 'wyvern', book: 'book', books: 'book', helm: 'helm', shell: 'escallop', shells: 'escallop', ship: 'ship', ships: 'ship',
-  cog: 'gear', gear: 'gear', gears: 'gear', axe: 'axe', axes: 'axe', hammer: 'hammer', hammers: 'hammer', eye: 'eye', bezant: 'roundel', bezants: 'roundel',
+  cog: 'gear', gear: 'gear', gears: 'gear', axe: 'axe', axes: 'axe', hammer: 'hammer', hammers: 'hammer', eye: 'eye', griffin: 'griffin', griffins: 'griffin', gryphon: 'griffin', unicorn: 'unicorn', unicorns: 'unicorn', bear: 'bear', bears: 'bear', wolf: 'wolf', wolves: 'wolf', stag: 'stag', stags: 'stag', pegasus: 'pegasus', skull: 'skull', skulls: 'skull', bezant: 'roundel', bezants: 'roundel',
 };
 const LEX = {
   tincture: lexicon([...Object.entries(TINCTURES).map(([k, v]) => [v.name, k]), ['gold', 'or'], ['silver', 'argent'], ['white', 'argent'], ['red', 'gules'], ['blue', 'azure'], ['green', 'vert'], ['black', 'sable'], ['purple', 'purpure']]),

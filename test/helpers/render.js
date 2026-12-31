@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { generate, render, STYLES, PALETTES, SHAPES } from '../../src/core/index.js';
 
-const clean = (svg) => {
+export const clean = (svg) => {
   assert.doesNotMatch(svg, /NaN|undefined|Infinity|\[object/);
   const ids = [...svg.matchAll(/ id="([^"]+)"/g)].map((m) => m[1]);
   assert.equal(new Set(ids).size, ids.length, 'ids are unique');

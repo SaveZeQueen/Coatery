@@ -21,12 +21,14 @@ export function generate(seed, options = {}) {
     blazon: write(coat),
   };
 }
-export { render, pickShape, pickLook } from './render.js';
+export { render, pickShape, pickLook, pickParts, coloursOf, groundOf, LAYOUTS } from './render.js';
 export { write as writeBlazon, read as readBlazon, BlazonError } from './blazon.js';
 export { DIVISIONS, VARIATIONS, ORDINARIES, PERIPHERALS, emblem, tincturesOf } from './grammar.js';
 export { TINCTURES, SOLIDS, METALS, COLOURS, FURS, PALETTES } from './tinctures.js';
 export { CHARGES, CHARGE_IDS, THEMES } from './charges.js';
 export { SHAPES, FORMS } from './shapes.js';
-export { STYLES } from './styles.js';
+export { STYLES, ROLES } from './styles.js';
+export { FONTS, fontOf } from './fonts.js';
+export { MANTLES, HELMS, CROWNS, FLANKS, RIBBONS, BACKDROPS, FRAMES, STANDS, WAX, BORDERS } from './ornament.js';
 export { LINES } from './geom.js';
 export { Rng } from './rng.js';

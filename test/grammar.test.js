@@ -70,6 +70,6 @@ test('hand-written blazons are understood', () => {
 });
 
 test('mistakes in a blazon are explained', () => {
-  for (const [text, msg] of [['', /Write a blazon/], ['Azure, a bend', /tincture.*the end/], ['Azure, a unicorn Or', /unicorn/], ['Mauve', /field/], ['Azure, a bend Or, a fess Or', /Only one ordinary/]])
+  for (const [text, msg] of [['', /Write a blazon/], ['Azure, a bend', /tincture.*the end/], ['Azure, a zeppelin Or', /zeppelin/], ['Mauve', /field/], ['Azure, a bend Or, a fess Or', /Only one ordinary/]])
     assert.throws(() => readBlazon(text), (e) => e instanceof BlazonError && msg.test(e.message), text);
 });

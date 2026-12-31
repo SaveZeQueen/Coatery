@@ -3,42 +3,10 @@
 //   d       main silhouette
 //   detail  inner marks, drawn in a shade of the main tincture
 //   accent  parts drawn in a second tincture (claws, jewels, flames)
-import { flatten, toPath, wind, spline, limb, move, mirror, bbox } from './geom.js';
-
-const PI = Math.PI;
-const circle = (x, y, r, ry = r, n = 36) =>
-  Array.from({ length: n }, (_, i) => [x + r * Math.cos((2 * PI * i) / n), y + ry * Math.sin((2 * PI * i) / n)]);
-const rect = (x, y, w, h) => [[x, y], [x + w, y], [x + w, y + h], [x, y + h]];
-const P = (d) => flatten(d)[0];
-const S = (pts) => spline(pts, true);
-/** Symmetric closed spline from its right half, listed top to bottom. */
-const sym = (half) => spline([...half, ...half.filter((q) => q[0] > 0).reverse().map(([x, y, c]) => [-x, y, c])], true);
-const symPoly = (half) => [...half, ...half.filter((q) => q[0] > 0).reverse().map(([x, y]) => [-x, y])];
-const both = (polys) => [...polys, ...polys.map(mirror)];
-const star = (n, R, r, cx = 0, cy = 0, rot = 0) => Array.from({ length: n * 2 }, (_, i) => {
-  const a = rot - PI / 2 + (i * PI) / n, q = i % 2 ? r : R;
-  return [cx + q * Math.cos(a), cy + q * Math.sin(a)];
-});
-const turn = (n, polys, rot = 0) => Array.from({ length: n }, (_, i) => polys.map((p) => move(p, 0, 0, 1, rot + (2 * PI * i) / n))).flat();
-const sector = (r0, r1, a0, a1, n = 24) => [
-  ...Array.from({ length: n + 1 }, (_, i) => a0 + ((a1 - a0) * i) / n).map((a) => [r1 * Math.cos(a), r1 * Math.sin(a)]),
-  ...Array.from({ length: n + 1 }, (_, i) => a1 + ((a0 - a1) * i) / n).map((a) => [r0 * Math.cos(a), r0 * Math.sin(a)]),
-];
-
-export const CHARGES = {};
-/** Register a charge. Tags feed the theme picker; `many` is the blazon plural. */
-function def(id, one, many, tags, parts, { holes = [], detail = [], accent = [], weight = 1, beast = false } = {}) {
-  let all = [...parts.map((p) => wind(p, 1)), ...holes.map((p) => wind(p, -1))];
-  // Centre and scale every drawing to the same optical box.
-  const b = bbox(all.flat()), s = Math.min(98 / b.w, 98 / b.h), cx = b.x + b.w / 2, cy = b.y + b.h / 2;
-  const norm = (ps) => ps.map((p) => p.map(([x, y]) => [(x - cx) * s, (y - cy) * s]));
-  CHARGES[id] = {
-    id, one, many, tags, weight, beast, w: b.w * s, h: b.h * s,
-    d: toPath(norm(all)),
-    detail: detail.length ? toPath(norm(detail.map((p) => wind(p, 1)))) : '',
-    accent: accent.length ? toPath(norm(accent.map((p) => wind(p, 1)))) : '',
-  };
-}
+import { limb, move, wind } from './geom.js';
+import { PI, circle, rect, P, S, sym, symPoly, both, star, turn, sector, CHARGES, def } from './draw.js';
+import './beasts.js';
+import './fantasy.js';
 
 // ---- Geometric ----
 def('roundel', 'roundel', 'roundels', ['geometric'], [circle(0, 0, 48, 48, 72)]);
@@ -123,26 +91,6 @@ def('thistle', 'thistle', 'thistles', ['flora'],
   { detail: both([0, 1, 2].map((j) => limb([[0, -8 + j * 7, 1.6], [14 - j * 3, -13 + j * 6, 0.6]]))) });
 
 // ---- Beasts ----
-const claws = (x, y, a, s = 1) => [-0.55, 0, 0.55].map((k) => move([[-2.4, 0], [0, 8], [2.4, 0]], x, y, s, a - PI / 2 + k));
-def('lion', 'lion rampant', 'lions rampant', ['beast', 'martial'], [
-  // trunk
-  S([[-13, -14], [-15, 0], [-7, 13], [3, 25], [14, 30], [21, 22], [16, 9], [8, -4], [7, -18], [0, -24]]),
-  // head, muzzle to the left
-  S([[-34, -34], [-31, -38], [-24, -40], [-19, -45], [-9, -46], [-2, -40], [-2, -28], [-10, -21], [-19, -21], [-23, -25, 1], [-30, -25], [-28, -29, 1], [-34, -30]]),
-  // ear and mane
-  S([[-10, -44, 1], [-6, -52, 1], [0, -43], [7, -44, 1], [6, -36], [14, -33, 1], [9, -27], [17, -20, 1], [10, -17], [16, -8, 1], [6, -8], [4, 0, 1], [-2, -8], [-8, -2, 1], [-10, -12], [-18, -10, 1], [-14, -20]]),
-  // forelegs
-  limb([[-6, -14, 15], [-20, -14, 11], [-31, -20, 7.5], [-40, -19, 9]]), limb([[-6, -4, 14], [-17, 3, 10], [-28, -2, 7.5], [-37, 1, 9]]),
-  // hind legs
-  limb([[12, 20, 21], [-3, 23, 14], [-10, 32, 8], [-20, 32, 7], [-27, 35, 9]]), limb([[14, 22, 20], [15, 35, 11], [9, 41, 7.5], [6, 47, 7], [-3, 48, 8]]),
-  // tail
-  limb([[17, 24, 6], [30, 25, 5], [33, 12, 5], [25, 2, 5], [26, -10, 5], [35, -17, 5], [36, -28, 5]]),
-  S([[35, -24], [28, -30], [32, -34, 1], [28, -42], [36, -40], [40, -50, 1], [42, -40], [49, -38, 1], [43, -30], [44, -24]]),
-], {
-  detail: [circle(-21, -36, 1.9), limb([[-13, -39, 1.2], [-8, -34, 2.4], [-9, -27, 1]]), limb([[0, -34, 0], [4, -29, 1.8], [3, -22, 0]]), limb([[-4, -22, 0], [2, -15, 1.8], [1, -8, 0]]), limb([[5, 8, 0], [9, 16, 1.8], [6, 25, 0]])],
-  accent: [...claws(-43, -19, PI, 0.85), ...claws(-40, 1, PI, 0.85), ...claws(-30, 35, PI, 0.85), ...claws(-6, 48, PI, 0.75), limb([[-26, -27, 3], [-33, -26, 2.6], [-38, -28.5, 0]])],
-  weight: 2.2, beast: true });
-
 const feather = (x, y, a, len, w) => move(S([[0, 0, 1], [w * 0.5, len * 0.4], [w * 0.55, len * 0.8], [0, len, 1], [-w * 0.5, len * 0.75], [-w * 0.45, len * 0.35]]), x, y, 1, a);
 def('eagle', 'eagle displayed', 'eagles displayed', ['beast', 'martial', 'air'], [
   sym([[0, -26], [7, -20], [11, -6], [9, 8], [4, 20], [0, 22]]),
@@ -305,5 +253,7 @@ def('feather', 'feather', 'feathers', ['air', 'arcane'],
 def('fountain', 'fountain', 'fountains', ['sea', 'nature'], [circle(0, 0, 48, 48, 72)],
   { detail: [-26, 0, 26].map((y) => { const w = Math.sqrt(47 * 47 - (Math.abs(y) + 6) ** 2); return limb([[-w, y + 3, 9], [-w / 2, y - 4, 9], [0, y + 3, 9], [w / 2, y - 4, 9], [w, y + 3, 9]].map(([a, b, c], i) => [a, b, i % 4 ? c : 6])); }), weight: 0.6 });
 
+for (const id of ['wyvern', 'eagle', 'owl', 'raven', 'swan']) CHARGES[id].stands = true;
+export { CHARGES };
 export const CHARGE_IDS = Object.keys(CHARGES);
 export const THEMES = [...new Set(CHARGE_IDS.flatMap((c) => CHARGES[c].tags))].sort();

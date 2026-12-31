@@ -3,7 +3,7 @@
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { parseArgs } from 'node:util';
-import { generate, render, FORMS, STYLES, PALETTES, THEMES, BlazonError } from '../src/core/index.js';
+import { generate, render, FORMS, STYLES, PALETTES, THEMES, BORDERS, WAX, BlazonError } from '../src/core/index.js';
 
 const HELP = `Usage: coatery [options]
 
@@ -12,6 +12,8 @@ const HELP = `Usage: coatery [options]
   --form <list|all>    ${FORMS.join(', ')} (default shield)
   --style <id>         ${Object.keys(STYLES).join(', ')}
   --palette <id>       ${Object.keys(PALETTES).join(', ')}
+  --border <id>        ${Object.keys(BORDERS).join(', ')}
+  --wax <id>           ${Object.keys(WAX).join(', ')}
   --theme <id>         ${THEMES.join(', ')}
   --complexity <1-5>   How much heraldry to use
   --blazon <text>      Draw this blazon instead of growing one
@@ -21,12 +23,12 @@ const HELP = `Usage: coatery [options]
   --help`;
 
 const { values: v } = parseArgs({
-  options: Object.fromEntries([...['seed', 'count', 'form', 'style', 'palette', 'theme', 'complexity', 'blazon', 'out', 'png'].map((k) => [k, { type: 'string' }]), ...['print', 'help'].map((k) => [k, { type: 'boolean' }])]),
+  options: Object.fromEntries([...['seed', 'count', 'form', 'style', 'palette', 'theme', 'complexity', 'blazon', 'out', 'png', 'border', 'wax'].map((k) => [k, { type: 'string' }]), ...['print', 'help'].map((k) => [k, { type: 'boolean' }])]),
 });
 const die = (m) => { console.error(m); process.exit(1); };
 if (v.help) { console.log(HELP); process.exit(0); }
 const oneOf = (name, list) => { if (v[name] && !list.includes(v[name])) die(`Unknown ${name} "${v[name]}". Use one of: ${list.join(', ')}.`); };
-oneOf('style', Object.keys(STYLES)); oneOf('palette', Object.keys(PALETTES)); oneOf('theme', THEMES);
+oneOf('style', Object.keys(STYLES)); oneOf('palette', Object.keys(PALETTES)); oneOf('theme', THEMES); oneOf('border', Object.keys(BORDERS)); oneOf('wax', Object.keys(WAX));
 const forms = v.form === 'all' ? FORMS : (v.form ?? 'shield').split(',');
 for (const f of forms) if (!FORMS.includes(f)) die(`Unknown form "${f}". Use one of: ${FORMS.join(', ')}, all.`);
 const count = Number(v.count ?? 1), complexity = v.complexity ? Number(v.complexity) : undefined;
@@ -45,7 +47,7 @@ try {
     console.log(`${s}  ${d.name}: ${d.blazon}`);
     if (v.print) continue;
     for (const form of forms) {
-      const file = `${s.replace(/[^\w-]+/g, '_')}-${form}`, svg = render(d, { form, style: v.style, palette: v.palette });
+      const file = `${s.replace(/[^\w-]+/g, '_')}-${form}`, svg = render(d, { form, style: v.style, palette: v.palette, parts: { border: v.border, wax: v.wax } });
       writeFileSync(join(out, `${file}.svg`), svg);
       if (Resvg) writeFileSync(join(out, `${file}.png`), new Resvg(svg, { fitTo: { mode: 'width', value: Number(v.png) } }).render().asPng());
     }

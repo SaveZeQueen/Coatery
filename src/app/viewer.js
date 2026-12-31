@@ -4,6 +4,8 @@ import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import { build } from './models.js';
 
+export const LIGHTS = { studio: { name: 'Studio', key: 2.3, env: 0.62, at: [-3, 4.2, 5] }, raking: { name: 'Raking light', key: 3.6, env: 0.3, at: [-6, 2.4, 1.6] }, soft: { name: 'Soft daylight', key: 0.9, env: 1.15, at: [-1, 5, 5] }, dusk: { name: 'Candlelight', key: 2.6, env: 0.25, at: [2.4, -1.4, 4], color: '#ffb469' } };
+
 export class Viewer {
   constructor(canvas) {
     this.canvas = canvas;
@@ -19,7 +21,7 @@ export class Viewer {
     pm.dispose();
     this.camera = new THREE.PerspectiveCamera(30, 1, 0.1, 50);
     this.camera.position.set(0, 0, 7);
-    const key = new THREE.DirectionalLight('#fff3df', 2.3);
+    const key = (this.key = new THREE.DirectionalLight('#fff3df', 2.3));
     key.position.set(-3, 4.2, 5);
     key.castShadow = true;
     key.shadow.mapSize.set(2048, 2048);
@@ -49,6 +51,16 @@ export class Viewer {
     this.resize();
     this.job = 0;
   }
+  /** Apply the per-browser quality and light settings. */
+  tune({ pixels = 2, shadow = 2048, light = 'studio' }) {
+    const L = LIGHTS[light] ?? LIGHTS.studio, k = this.key;
+    this.renderer.setPixelRatio(Math.min(pixels, 4, Math.max(1, pixels > 2 ? pixels : devicePixelRatio)));
+    k.intensity = L.key; k.position.set(...L.at); k.color.set(L.color ?? '#fff3df');
+    this.scene.environmentIntensity = L.env;
+    k.castShadow = shadow > 0;
+    if (shadow && k.shadow.mapSize.x !== shadow) { k.shadow.mapSize.set(shadow, shadow); k.shadow.map?.dispose(); k.shadow.map = null; }
+    this.resize();
+  }
   resize() {
     const { clientWidth: w, clientHeight: h } = this.canvas.parentElement;
     if (!w || !h) return;
@@ -61,15 +73,19 @@ export class Viewer {
   }
   recentre() { this.camera.position.set(0, 0, 7); this.controls.target.set(0, 0, 0); this.swing = true; }
   /** Swap in a new model. Later calls win if an earlier build is still running. */
-  async show(design, choice) {
-    const job = ++this.job, next = await build(design, choice);
-    if (job !== this.job) { dispose(next.group); return; }
+  async show(design, choice, quality) {
+    const job = ++this.job, next = await build(design, choice, quality);
+    if (job !== this.job) { dispose(next.group); return false; }
+    // Compile shaders off the main thread, so the page never freezes.
+    await this.renderer.compileAsync(next.group, this.camera, this.scene).catch(() => {});
+    if (job !== this.job) { dispose(next.group); return false; }
     if (this.model) { this.pivot.removeFromParent(); dispose(this.model.group); }
     this.model = next;
     this.pivot = new THREE.Group().add(next.group);
     this.scene.add(this.pivot);
     this.pose(performance.now() / 1000);
     this.draw();
+    return true;
   }
   pose(t) {
     if (!this.model) return;
@@ -82,6 +98,8 @@ export class Viewer {
   set running(on) {
     this.renderer.setAnimationLoop(on ? () => { this.controls.update(); this.pose(performance.now() / 1000); this.draw(); } : null);
   }
+  /** The current view as a PNG blob. */
+  photo() { this.draw(); return new Promise((ok, no) => this.canvas.toBlob((b) => (b ? ok(b) : no(new Error('No picture'))))); }
   async glb() {
     const { GLTFExporter } = await import('three/addons/exporters/GLTFExporter.js');
     // Bump maps are not part of glTF; the relief itself is real geometry.

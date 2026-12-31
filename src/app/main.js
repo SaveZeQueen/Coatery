@@ -5,227 +5,164 @@ import '@fontsource/alegreya-sans/latin-400.css';
 import '@fontsource/alegreya-sans/latin-500-italic.css';
 import '@fontsource/alegreya-sans/latin-700.css';
 import './style.css';
-import {
-  generate, render, readBlazon, pickLook, tincturesOf, FORMS, SHAPES, STYLES, PALETTES, TINCTURES, SOLIDS, FURS, DIVISIONS, VARIATIONS, ORDINARIES, PERIPHERALS, CHARGES, THEMES, LINES,
-} from '../core/index.js';
-import { lightness } from '../core/tinctures.js';
-import { FINISHES } from './models.js';
-import { Viewer } from './viewer.js';
-import { raster, uri, withFont, download } from './raster.js';
+import { generate, render, coloursOf, groundOf, tincturesOf, FORMS, SOLIDS, TINCTURES } from '../core/index.js';
+import { lightness, mix } from '../core/tinctures.js';
+import { state, history_, readAddress, writeAddress, snapshot, newSeed, sane, quality } from './state.js';
+import { coats, fonts } from './library.js';
+import { $, h, icon, toast } from './ui.js';
+import { withFont, addFont } from './fonts.js';
+import { raster, uri, download } from './raster.js';
+import * as stage from './stage.js';
+import * as panels from './panels.js';
+import * as pages from './pages.js';
 
-const $ = (id) => document.getElementById(id);
-const cap = (s) => s[0].toUpperCase() + s.slice(1);
-const FORM_NAMES = { shield: 'Shield', arms: 'Full arms', banner: 'Banner', flag: 'Flag', badge: 'Badge', icon: 'Icon', seal: 'Wax seal' };
-const newSeed = () => Array.from(crypto.getRandomValues(new Uint8Array(6)), (b) => 'abcdefghjkmnpqrstuvwxyz23456789'[b % 31]).join('');
+const { viewer, tool } = stage, { FORM_NAMES, TABS } = panels;
+let design, tab = 'arms', triangles = 0;
 
-// ---- State, mirrored in the address so any design can be shared ----
-const DEFAULTS = {
-  seed: '', page: 'bench', form: 'shield', view: '3d', style: '', palette: '', finish: '', complexity: '', marshal: '', field: '', ordinary: '', line: '', edge: '', theme: '', charge: '', count: '', tinctures: '', strict: '1', blazon: '', name: '', motto: '',
-  'shape.shield': '', 'shape.banner': '', 'shape.flag': '', 'shape.badge': '', 'shape.icon': '', 'shape.seal': '',
-};
-const GRAMMAR = ['complexity', 'marshal', 'field', 'ordinary', 'line', 'edge', 'theme', 'charge', 'count', 'tinctures'];
-const state = { ...DEFAULTS };
-function load() {
-  const q = new URLSearchParams(location.hash.slice(1));
-  for (const k of Object.keys(DEFAULTS)) state[k] = q.get(k) ?? DEFAULTS[k];
-  if (!FORMS.includes(state.form)) state.form = 'shield';
-  if (state.page !== 'roll') state.page = 'bench';
-  state.seed ||= newSeed();
-}
-function store() {
-  const q = new URLSearchParams();
-  for (const [k, v] of Object.entries(state)) if (v !== DEFAULTS[k]) q.set(k, v);
-  history.replaceState(null, '', `#${q}`);
-}
-const shapeKey = () => `shape.${state.form === 'arms' ? 'shield' : state.form}`;
-const options = () => ({
-  ...Object.fromEntries(['marshal', 'field', 'ordinary', 'line', 'edge', 'theme', 'charge'].map((k) => [k, state[k] || undefined])),
-  complexity: +state.complexity || undefined, count: +state.count || undefined, strict: state.strict === '1', tinctures: state.tinctures ? state.tinctures.split(',').filter((t) => SOLIDS.includes(t)) : undefined,
+const rules = (s = state) => ({
+  ...Object.fromEntries(['marshal', 'field', 'ordinary', 'line', 'edge', 'theme', 'charge'].map((k) => [k, s[k] || undefined])),
+  complexity: +s.complexity || undefined, count: +s.count || undefined, strict: s.strict === '1', tinctures: s.tinctures ? s.tinctures.split(',').filter((t) => SOLIDS.includes(t)) : undefined,
 });
-const look = (form = state.form) => ({ form, style: state.style, palette: state.palette, finish: state.finish, shape: state[`shape.${form === 'arms' ? 'shield' : form}`] });
-let design;
+function build(s = state) {
+  const extra = { name: s.name || undefined, motto: s.motto || undefined };
+  if (s.blazon) try { return generate(s.seed, { ...extra, blazon: s.blazon }); } catch (e) { s.blazon = ''; if (s === state) toast(`The blazon could not be read, so the seed’s own arms are shown. ${e.message}`); }
+  return generate(s.seed, { ...extra, ...rules(s) });
+}
+const look = (form = state.form, s = state) => ({
+  form, style: s.style, palette: s.palette, finish: s.finish, coat: s.coat, shape: s[`shape.${form === 'arms' ? 'shield' : form}`], font: s.font, ground: s.ground,
+  colors: s.colors, fills: s.fills, layers: s.layers, nudge: s.nudge, tune: s.tune, parts: { ...s.parts, layout: s.layouts[form] },
+});
 
-// ---- Controls ----
-const named = (o) => Object.entries(o).map(([k, v]) => [k, cap(v.name ?? k)]);
-const SELECTS = {
-  look: [
-    ['style', 'Style', () => named(STYLES)], ['palette', 'Palette', () => named(PALETTES)],
-    ['shape', 'Shape', () => named(SHAPES[state.form])], ['finish', '3D finish', () => named(FINISHES).slice(1), 'Painted and gilt'],
-  ],
-  grammar: [
-    ['complexity', 'Richness', () => [['1', 'Very plain'], ['2', 'Plain'], ['3', 'Moderate'], ['4', 'Rich'], ['5', 'Ornate']]],
-    ['marshal', 'Marshalling', () => [['simple', 'Single coat'], ['quarterly', 'Quartered'], ['impaled', 'Impaled']]],
-    ['field', 'Field', () => [['Divided', named(DIVISIONS)], ['Patterned', [...named(VARIATIONS), ['semy', 'Semy (strewn)']]], ['Plain', [...SOLIDS, ...FURS].map((t) => [t, cap(TINCTURES[t].name)])]]],
-    ['ordinary', 'Ordinary', () => [['none', 'None'], ...named(ORDINARIES)]],
-    ['line', 'Line', () => Object.keys(LINES).map((l) => [l, cap(l)])],
-    ['edge', 'Edge', () => [['none', 'None'], ...named(PERIPHERALS)]],
-    ['theme', 'Theme', () => THEMES.map((t) => [t, cap(t)])],
-    ['charge', 'Symbol', () => Object.values(CHARGES).map((c) => [c.id, cap(c.one)]).sort((a, b) => a[1].localeCompare(b[1]))],
-    ['count', 'How many', () => Array.from({ length: 10 }, (_, i) => [String(i + 1), String(i + 1)])],
-  ],
+// ---- What the panels and stage call ----
+let frame = 0, solidTimer;
+const app = {
+  kept: null,
+  design: () => design, ready: () => !!design, look, rules, build,
+  palette: () => coloursOf(design, look()),
+  inUse: () => tincturesOf(design.coat).map((t) => app.palette()[t]),
+  wax: () => mix(app.palette()[tincturesOf(design.coat).find((t) => TINCTURES[t].cls === 'colour' && t !== 'sable') ?? 'gules'], '#5a1010', 0.12),
+  ground: () => groundOf(design, look()) ?? '#f4efe4',
+  another: () => generate(newSeed(), { ...rules(), marshal: 'simple', complexity: 2 }).coat,
+  /** Every paintable area in the drawing. */
+  keys: () => [...new Set([...render(design, { ...look(), pick: true }).matchAll(/data-k="([^"]+)"/g)].map((m) => m[1]))],
+  colourAt(key) { const e = $('sheet').querySelector(`[data-k="${CSS.escape(key)}"]`), v = e?.getAttribute('fill') ?? ''; return /^#[0-9a-f]{6}$/i.test(v) ? v : app.palette()[tincturesOf(design.coat)[0]]; },
+  triangles: () => (triangles && state.view === '3d' ? `${triangles.toLocaleString()} triangles in this model.` : 'More detail looks finer and takes longer to build.'),
+  /** Redraw while something is being dragged. */
+  live() { cancelAnimationFrame(frame); frame = requestAnimationFrame(() => { design = build(); if (state.view === '3d') app.solidLater(); else stage.paintFlat(); }); },
+  settle() { clearTimeout(app.timer); app.timer = setTimeout(app.save, 400); },
+  /** Record the change and bring everything up to date. */
+  save() { clearTimeout(app.timer); history_.commit(); refresh(); },
+  show: () => refresh(),
+  solid() { if (state.view === '3d' && viewer) stage.paint3d((n) => { triangles = n; if ($('tris')) $('tris').textContent = app.triangles(); }); },
+  solidLater() { clearTimeout(solidTimer); solidTimer = setTimeout(app.solid, 160); },
+  panel, tab(id) { tab = id; panel(); },
+  picked(key) { if (tab === 'layers' || tab === 'colours') panel(); else if (/^layer\./.test(key ?? '')) app.tab('layers'); },
+  undo: () => { if (history_.undo()) refresh(); },
+  redo: () => { if (history_.redo()) refresh(); },
+  go(page) { state.page = page; refresh(); $(page).focus?.(); },
+  open(s, id = null) { Object.assign(state, sane(s), { page: 'create' }); app.kept = id; tool.picked = null; history_.commit(); refresh(); $('create').focus(); },
+  async keep(name, s = snapshot(), id = null) {
+    const c = coats.make(name, s);
+    if (id) c.id = id;
+    try { await coats.put(c); toast(id ? `${name} updated in the library` : `${name} saved to the library`, 'Open library', () => app.go('library')); return c.id; } catch { toast('This browser would not store the coat. A private window can cause this.'); return null; }
+  },
 };
-const el = (tag, props = {}, ...kids) => { const e = Object.assign(document.createElement(tag), props); e.append(...kids); return e; };
-const fill = (sel, list, any) => sel.replaceChildren(new Option(any ?? 'Any', ''), ...list.map(([v, n]) => (Array.isArray(n) ? Object.assign(el('optgroup', { label: v }), {}) : new Option(n, v))));
-for (const [box, rows] of Object.entries(SELECTS))
-  for (const [key, label, list, any] of rows) {
-    const sel = el('select', { id: `s-${key}` });
-    const items = list();
-    fill(sel, items, any);
-    items.forEach(([, n], i) => Array.isArray(n) && sel.children[i + 1].append(...n.map(([v, t]) => new Option(t, v))));
-    sel.onchange = () => {
-      state[key === 'shape' ? shapeKey() : key] = sel.value;
-      if (GRAMMAR.includes(key)) state.blazon = '';
-      if (key === 'finish' && sel.value) state.view = '3d';
-      refresh();
-    };
-    $(box).append(el('label', { className: 'row' }, el('span', { textContent: label }), sel));
-  }
-for (const t of SOLIDS) {
-  const b = el('button', { type: 'button', className: 'chip', title: cap(TINCTURES[t].name), ariaLabel: cap(TINCTURES[t].name) });
-  b.dataset.t = t;
-  b.onclick = () => {
-    const on = new Set(state.tinctures ? state.tinctures.split(',') : []);
-    on.has(t) ? on.delete(t) : on.add(t);
-    state.tinctures = SOLIDS.filter((x) => on.has(x)).join(',');
-    state.blazon = '';
-    refresh();
-  };
-  $('tinctures').append(b);
-}
-for (const form of FORMS) {
-  const b = el('button', { type: 'button' }, el('img', { alt: '' }), el('span', { textContent: FORM_NAMES[form] }));
-  b.dataset.form = form;
-  b.onclick = () => { state.form = form; refresh(); };
-  $('forms').append(b);
-}
+stage.start(app); panels.connect(app); pages.connect(app);
 
-// ---- Drawing the page ----
-const viewer = (() => { try { return new Viewer($('gl')); } catch { return null; } })();
-function note(msg) { $('stage-note').hidden = !msg; $('stage-note').textContent = msg ?? ''; }
+// ---- The page ----
+for (const [id, [name, ic]] of Object.entries(TABS)) $('tabs').append(h('button', { type: 'button', id: `tab-${id}`, onclick: () => { app.tab(id); $('panel').scrollTop = 0; } }, icon(ic), h('span', {}, name)));
+for (const form of FORMS) $('forms').append(h('button', { type: 'button', id: `form-${form}`, onclick: () => { state.form = form; tool.picked = null; tool.zoom = 1; refresh(); } }, h('img', { alt: '' }), h('span', {}, FORM_NAMES[form])));
+$('undo').append(icon('undo')); $('redo').append(icon('redo'));
+$('keep').prepend(icon('heart')); $('new').prepend(icon('dice')); $('export').prepend(icon('save'));
 
-function syncControls() {
-  for (const [key] of [...SELECTS.look, ...SELECTS.grammar]) {
-    const sel = $(`s-${key}`), v = key === 'shape' ? state[shapeKey()] : state[key];
-    if (key === 'shape') fill(sel, named(SHAPES[state.form]));
-    sel.value = v;
-    sel.classList.toggle('set', !!v);
-  }
-  const cloth = state.form === 'flag' || state.form === 'banner' || state.form === 'seal';
-  $('s-finish').disabled = cloth;
-  $('s-style').disabled = state.form === 'seal';
-  const chosen = state.tinctures.split(','), pal = PALETTES[pickLook(design, look()).palette];
-  for (const b of $('tinctures').children) { b.style.background = pal[b.dataset.t]; b.setAttribute('aria-pressed', chosen.includes(b.dataset.t)); }
-  $('strict').checked = state.strict === '1';
-  $('override').hidden = !state.blazon;
-  $('undo').disabled = !past.length;
-  for (const b of $('forms').children) b.setAttribute('aria-pressed', b.dataset.form === state.form);
-  document.querySelectorAll('[data-page]').forEach((b) => b.setAttribute('aria-pressed', b.dataset.page === state.page));
-  document.querySelectorAll('[data-view]').forEach((b) => b.setAttribute('aria-pressed', b.dataset.view === state.view));
-  for (const id of ['seed', 'name', 'motto', 'blazon']) if (document.activeElement !== $(id)) $(id).value = id === 'seed' ? state.seed : design[id];
-  const t = tincturesOf(design.coat).find((x) => TINCTURES[x].cls === 'colour') ?? 'sable', root = document.documentElement.style;
-  root.setProperty('--livery', pal[t]);
-  root.setProperty('--livery-ink', lightness(pal[t]) > 60 ? '#1c2320' : '#ffffff');
-  $('grant').textContent = state.page === 'roll' ? 'Roll new arms' : 'Grant new arms';
-  document.title = `${design.name} · Coatery`;
+function panel() {
+  const box = $('panel-body'), focus = box.contains(document.activeElement) ? document.activeElement.id : null, scroll = $('panel').scrollTop;
+  for (const b of $('tabs').children) b.setAttribute('aria-pressed', String(b.id === `tab-${tab}`));
+  $('panel-title').textContent = { solid: '3D and quality' }[tab] ?? TABS[tab][0];
+  box.replaceChildren(...TABS[tab][2]().flat(3).filter((x) => x != null && x !== false && typeof x !== 'boolean'));
+  $('panel').scrollTop = scroll;
+  if (focus) $(focus)?.focus({ preventScroll: true });
 }
-let shownThumbs = 0;
-async function thumbs() {
-  const mine = ++shownThumbs;
-  for (const b of [...$('forms').children]) {
-    const src = uri(await withFont(render(design, look(b.dataset.form))));
-    if (mine !== shownThumbs) return;
-    b.firstChild.src = src;
-  }
-}
-async function stage() {
-  const flat = state.view === '2d' || !viewer;
-  $('gl').hidden = flat;
-  $('flat').hidden = !flat;
-  $('save-glb').disabled = !viewer;
-  if (viewer) viewer.running = !flat && state.page === 'bench';
-  if (flat) {
-    $('flat').innerHTML = render(design, look());
-    note(viewer ? null : 'This browser cannot show 3D, so you see the drawing instead.');
-    return;
-  }
-  try { await viewer.show(design, look()); note(null); } catch (e) { console.error(e); note('The 3D model could not be built. Switch to Drawing to see the arms.'); }
-}
-function make() {
-  const extra = { name: state.name || undefined, motto: state.motto || undefined };
-  try { return generate(state.seed, state.blazon ? { ...extra, blazon: state.blazon } : { ...extra, ...options() }); } catch { state.blazon = ''; return generate(state.seed, { ...extra, ...options() }); }
+let thumbRun = 0, thumbTimer;
+function strip() {
+  clearTimeout(thumbTimer);
+  thumbTimer = setTimeout(async () => {
+    const mine = ++thumbRun;
+    for (const form of FORMS) {
+      const src = uri(await withFont(render(design, { ...look(form), ground: '' })));
+      await new Promise((ok) => setTimeout(ok));
+      if (mine !== thumbRun) return;
+      $(`form-${form}`).firstChild.src = src;
+    }
+  }, 220);
 }
 function refresh() {
-  design = make();
-  $('bench').hidden = state.page !== 'bench';
-  $('roll').hidden = state.page !== 'roll';
-  document.querySelector('.save').hidden = state.page === 'roll';
-  syncControls();
-  store();
-  if (state.page === 'roll') { if (viewer) viewer.running = false; roll(true); } else { stage(); thumbs(); }
+  design = build();
+  writeAddress();
+  const root = document.documentElement.style, pal = app.palette(), t = tincturesOf(design.coat).find((x) => TINCTURES[x].cls === 'colour') ?? 'sable';
+  // Very light picks are darkened so buttons and accents stay readable.
+  const livery = lightness(pal[t]) > 46 ? mix(pal[t], '#10151a', 0.45) : pal[t];
+  root.setProperty('--livery', livery);
+  for (const p of ['create', 'explore', 'library']) { $(p).hidden = state.page !== p; $(`nav-${p}`).setAttribute('aria-current', state.page === p ? 'page' : 'false'); }
+  $('undo').disabled = !history_.canUndo; $('redo').disabled = !history_.canRedo;
+  document.body.dataset.page = state.page;
+  document.title = `${state.page === 'library' ? 'Library' : state.page === 'explore' ? 'Explore' : design.name} · Coatery`;
+  const solid = state.view === '3d' && !!viewer;
+  if (viewer) viewer.running = solid && state.page === 'create';
+  if (state.page === 'explore') return pages.explore();
+  if (state.page === 'library') { pages.libraryTools(); return pages.library(); }
+  $('gl').hidden = !solid; $('flat').hidden = solid;
+  for (const b of $('forms').children) b.setAttribute('aria-pressed', String(b.id === `form-${state.form}`));
+  $('title-name').textContent = design.name; $('title-blazon').textContent = design.blazon;
+  if (solid) app.solid(); else { stage.note(viewer ? null : 'This browser cannot show 3D, so you see the drawing instead.'); stage.paintFlat(); }
+  stage.bar(); panel(); strip();
 }
-
-// ---- Roll of arms ----
-let rolled = 0, rollSeed = newSeed();
-async function roll(reset) {
-  const grid = $('roll-grid');
-  if (reset) { grid.replaceChildren(); rolled = 0; }
-  const opt = options(), start = rolled, mark = (roll.mark = {});
-  rolled += 30;
-  for (let i = start; i < start + 30; i++) {
-    const seed = `${rollSeed}${i}`, d = generate(seed, opt), img = el('img', { alt: '' });
-    const b = el('button', { type: 'button', title: d.blazon }, img, el('span', { textContent: d.name }));
-    b.onclick = () => { remember(); Object.assign(state, { seed, page: 'bench', blazon: '', name: '', motto: '' }); refresh(); };
-    grid.append(b);
-    img.src = uri(await withFont(render(d, look())));
-    if (i % 6 === 5) await new Promise((ok) => setTimeout(ok));
-    if (roll.mark !== mark) return;
-  }
-}
-$('more').onclick = () => roll(false);
 
 // ---- Actions ----
-const past = [];
-const remember = () => { past.push({ ...state }); if (past.length > 60) past.shift(); };
-const grant = () => {
-  if (state.page === 'roll') { rollSeed = newSeed(); roll(true); return; }
-  remember();
-  Object.assign(state, { seed: newSeed(), blazon: '', name: '', motto: '' });
-  refresh();
-};
-$('grant').onclick = grant;
-$('undo').onclick = () => { if (past.length) { const { page, view, form } = state; Object.assign(state, past.pop(), { page, view, form }); refresh(); } };
-$('seed').onchange = (e) => { remember(); Object.assign(state, { seed: e.target.value.trim() || newSeed(), blazon: '', name: '', motto: '' }); e.target.blur(); refresh(); };
-$('name').onchange = (e) => { state.name = e.target.value.trim(); refresh(); };
-$('motto').onchange = (e) => { state.motto = e.target.value.trim(); refresh(); };
-$('strict').onchange = (e) => { state.strict = e.target.checked ? '1' : '0'; state.blazon = ''; refresh(); };
-$('clear').onclick = () => { for (const k of Object.keys(DEFAULTS)) if (!['seed', 'page', 'form', 'view', 'name', 'motto'].includes(k)) state[k] = DEFAULTS[k]; refresh(); };
-$('release').onclick = () => { state.blazon = ''; refresh(); };
-let typing;
-const setError = (m) => { $('blazon-error').textContent = m; $('blazon').setAttribute('aria-invalid', !!m); };
-$('blazon').oninput = (e) => {
-  clearTimeout(typing);
-  typing = setTimeout(() => {
-    try { readBlazon(e.target.value); } catch (err) { setError(err.message); return; }
-    setError('');
-    state.blazon = e.target.value.trim();
-    refresh();
-  }, 350);
-};
-$('blazon').onblur = () => { clearTimeout(typing); try { readBlazon($('blazon').value); state.blazon && ($('blazon').value = design.blazon); } catch { $('blazon').value = design.blazon; } setError(''); };
-document.querySelectorAll('[data-page]').forEach((b) => { b.onclick = () => { state.page = b.dataset.page; refresh(); }; });
-document.querySelectorAll('[data-view]').forEach((b) => { b.onclick = () => { state.view = b.dataset.view; refresh(); }; });
-addEventListener('keydown', (e) => { if (e.code === 'Space' && !e.target.closest('input, textarea, select, button')) { e.preventDefault(); grant(); } });
-addEventListener('hashchange', () => { load(); refresh(); });
+function grow() {
+  if (state.page === 'explore') return pages.explore();
+  Object.assign(state, { seed: newSeed(), blazon: '', name: '', motto: '', fills: {}, layers: [], nudge: {} });
+  app.kept = null; tool.picked = null;
+  app.save();
+}
+$('new').onclick = grow;
+$('undo').onclick = app.undo; $('redo').onclick = app.redo;
+const keep = async () => { app.kept = (await app.keep(design.name, snapshot(), app.kept)) ?? app.kept; };
+$('keep').onclick = keep;
+$('more').onclick = () => pages.more(false);
+for (const p of ['create', 'explore', 'library']) $(`nav-${p}`).onclick = () => app.go(p);
 
-let fade;
-function toast(msg) { $('toast').textContent = msg; $('toast').classList.add('on'); clearTimeout(fade); fade = setTimeout(() => $('toast').classList.remove('on'), 2400); }
-const file = (ext) => `${design.name.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'coat'}-${state.form}.${ext}`;
-const saver = (id, run) => { $(id).onclick = async () => { try { toast(await run()); } catch (e) { console.error(e); toast('That did not work. Try again.'); } }; };
-saver('save-svg', async () => { download(new Blob([await withFont(render(design, look()))], { type: 'image/svg+xml' }), file('svg')); return 'SVG saved'; });
-saver('save-png', async () => { const c = await raster(render(design, look()), 2048); download(await new Promise((ok) => c.toBlob(ok)), file('png')); return 'PNG saved'; });
-saver('save-glb', async () => { if (state.view !== '3d') await viewer.show(design, look()); download(await viewer.glb(), file('glb')); return '3D model saved'; });
-saver('copy-link', async () => { await navigator.clipboard.writeText(location.href); return 'Link copied'; });
+const file = (ext) => `${pages.slug(design.name)}-${state.form}.${ext}`;
+const blobOf = (c) => new Promise((ok, no) => c.toBlob((b) => (b ? ok(b) : no(new Error('too large')))));
+const png = (size) => async () => { download(await blobOf(await raster(render(design, look()), size)), file('png')); return `PNG saved, ${size} pixels`; };
+const EXPORTS = [
+  ['SVG drawing', 'Sharp at any size', async () => { download(new Blob([await withFont(render(design, look()))], { type: 'image/svg+xml' }), file('svg')); return 'SVG saved'; }],
+  ['PNG, 1024 pixels', 'For screens', png(1024)], ['PNG, 2048 pixels', 'Good for most uses', png(2048)], ['PNG, 4096 pixels', 'For print', png(4096)],
+  ['3D model (GLB)', 'For games and 3D tools', async () => { if (state.view !== '3d') await viewer.show(design, look(), quality); download(await viewer.glb(), file('glb')); return '3D model saved'; }, () => !!viewer],
+  ['Picture of the 3D view', 'As it looks now', async () => { if (state.view !== '3d') { await viewer.show(design, look(), quality); viewer.tune({ ...quality, light: state.light }); } download(await viewer.photo(), file('3d.png')); return 'Picture saved'; }, () => !!viewer],
+  ['Copy a link', 'Holds the whole design', async () => { await navigator.clipboard.writeText(location.href); return 'Link copied'; }],
+];
+const menu = $('export-menu');
+menu.append(...EXPORTS.map(([name, hint, run, ok = () => true]) => h('button', { type: 'button', disabled: !ok(), onclick: async () => {
+  menu.hidePopover(); toast('Working…');
+  try { toast(await run()); } catch (e) { console.error(e); toast('That did not work. Try a smaller size, or try again.'); }
+} }, h('b', {}, name), h('small', {}, hint))));
 
-load();
+addEventListener('keydown', (e) => {
+  const typing = e.target.closest('input:not([type=range]):not([type=checkbox]):not([type=color]), textarea, select, dialog'), mod = e.ctrlKey || e.metaKey, key = e.key.toLowerCase();
+  if (typing) return;
+  if (mod && key === 'z') { e.preventDefault(); e.shiftKey ? app.redo() : app.undo(); } else if (mod && key === 'y') { e.preventDefault(); app.redo(); } else if (mod && key === 's' && state.page === 'create') { e.preventDefault(); keep(); }
+  if (mod || e.altKey || state.page === 'library') return;
+  if (e.code === 'Space' && !e.target.closest('button, summary, a, input')) { e.preventDefault(); grow(); return; }
+  if (state.page !== 'create' || e.target.closest('input, #gl')) return;
+  if (key === 'f') stage.setTool('fill'); else if (key === 'v') stage.setTool('select'); else if (key === 'escape' && tool.picked) stage.pick(null);
+  else if ((key === 'delete' || key === 'backspace') && panels.layerKey()) panels.dropLayer(panels.layerKey());
+  else { const d = { arrowleft: [-1, 0], arrowright: [1, 0], arrowup: [0, -1], arrowdown: [0, 1] }[key], k = e.shiftKey ? 0.05 : 0.01; if (d && tool.picked && state.view !== '3d' && stage.shift(d[0] * k, d[1] * k)) e.preventDefault(); }
+});
+addEventListener('hashchange', () => { readAddress(); history_.commit(); refresh(); });
+
+readAddress();
+history_.start();
+for (const f of await fonts.all().catch(() => [])) await addFont(f.family, f.blob).then(() => panels.uploaded.push({ family: f.family })).catch(() => {});
 refresh();
-if (import.meta.env.DEV) window.coatery = { state, viewer, refresh };
+if (import.meta.env.DEV) window.coatery = { state, viewer, refresh, app, tool, quality };
