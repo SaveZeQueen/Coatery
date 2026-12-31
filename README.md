@@ -6,7 +6,7 @@ I'm building a fantasy world generator, and I needed coats of arms for its noble
 
 Type a name or roll a seed and you get a full set: shield, full arms, banner, flag, faction badge, icon, wax seal and board game piece. You can change anything by hand, turn it round in 3D, make it pixel art, and save it as SVG, PNG or a 3D model.
 
-**Try it here: https://savezequeen.github.io/Coatery/**
+**Try it here: https://coatery.app/**
 
 ![Full arms in different drawing styles](docs/roll.png)
 
