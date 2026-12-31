@@ -12,4 +12,5 @@ export const FONTS = {
   oswald: { name: 'Oswald', family: 'Oswald', weight: 600, wide: 0.56, caps: true },
 };
 /** Look up a font id. Unknown ids are treated as the user's own family name. */
-export const fontOf = (id) => FONTS[id] ?? (id ? { name: id, family: id, weight: 400, wide: 0.66 } : FONTS.grenze);
+export const fontOf = (id) =>
+  FONTS[id] ?? (id ? { name: id, family: id, weight: 400, wide: 0.66 } : FONTS.grenze);

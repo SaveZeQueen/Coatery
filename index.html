@@ -1,106 +1,235 @@
 <!doctype html>
 <html lang="en" data-theme="dark">
-<head>
-  <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Coatery</title>
-  <meta name="description" content="Type a name and get its coat of arms, as a shield, banner, flag, badge, icon, wax seal and board piece. Edit every part, view it in 3D and save it.">
-  <meta name="theme-color" content="#141716">
-  <script>try { if (localStorage.getItem('coatery.theme') === 'light') { document.documentElement.dataset.theme = 'light'; document.querySelector('meta[name=theme-color]').content = '#f2f4ee'; } } catch {}</script>
-  <link rel="icon" href="/favicon.svg" type="image/svg+xml">
-  <link rel="alternate icon" href="/favicon-32.png" sizes="32x32" type="image/png">
-  <link rel="apple-touch-icon" href="/apple-touch-icon.png">
-  <link rel="manifest" href="/manifest.webmanifest">
-</head>
-<body>
-  <a class="skip" href="#panel">Skip to the tools</a>
-  <header class="top">
-    <button type="button" class="mark" id="nav-home" aria-label="Coatery, front page"><img src="/logo.svg" alt="" width="26" height="30"><span>Coatery</span></button>
-    <nav class="pages" aria-label="Pages">
-      <button type="button" id="nav-create">Create</button>
-      <button type="button" id="nav-explore">Explore</button>
-      <button type="button" id="nav-library">Library</button>
-    </nav>
-    <div class="doing" role="group" aria-label="This coat">
-      <button type="button" id="undo" class="icon" aria-label="Undo" title="Undo (Ctrl+Z)"></button>
-      <button type="button" id="redo" class="icon" aria-label="Redo" title="Redo (Ctrl+Shift+Z)"></button>
-      <button type="button" id="keep" title="Save to library (Ctrl+S)"><span>Save<i> to library</i></span></button>
-      <button type="button" id="export" popovertarget="export-menu"><span>Export</span></button>
-    </div>
-    <button type="button" id="theme" class="icon"></button>
-    <div id="export-menu" popover aria-label="Export"></div>
-  </header>
-
-  <main id="home" class="page" tabindex="-1" hidden>
-    <section class="hero">
-      <div class="hero-say">
-        <h1>Every name has a coat of arms</h1>
-        <p>Type yours. Coatery grows its arms from the real grammar of heraldry, and the same name always gets the same arms.</p>
-        <form id="hero-form">
-          <label for="hero-name">Name</label>
-          <div class="hero-field"><input id="hero-name" type="text" maxlength="60" autocomplete="off" spellcheck="false"><button type="button" id="hero-roll" class="icon" aria-label="Try another name" title="Try another name"></button></div>
-          <button type="submit" class="primary">Edit these arms</button>
-        </form>
-        <p class="blazon"><span id="hero-blazon"></span></p>
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Coatery</title>
+    <meta
+      name="description"
+      content="Type a name and get its coat of arms, as a shield, banner, flag, badge, icon, wax seal and board piece. Edit every part, view it in 3D and save it."
+    />
+    <meta name="theme-color" content="#141716" />
+    <script>
+      try {
+        if (localStorage.getItem('coatery.theme') === 'light') {
+          document.documentElement.dataset.theme = 'light';
+          document.querySelector('meta[name=theme-color]').content = '#f2f4ee';
+        }
+      } catch {}
+    </script>
+    <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+    <link rel="alternate icon" href="/favicon-32.png" sizes="32x32" type="image/png" />
+    <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
+    <link rel="manifest" href="/manifest.webmanifest" />
+  </head>
+  <body>
+    <a class="skip" href="#panel">Skip to the tools</a>
+    <header class="top">
+      <button type="button" class="mark" id="nav-home" aria-label="Coatery, front page">
+        <img src="/logo.svg" alt="" width="26" height="30" /><span>Coatery</span>
+      </button>
+      <nav class="pages" aria-label="Pages">
+        <button type="button" id="nav-create">Create</button>
+        <button type="button" id="nav-explore">Explore</button>
+        <button type="button" id="nav-library">Library</button>
+      </nav>
+      <div class="doing" role="group" aria-label="This coat">
+        <button type="button" id="undo" class="icon" aria-label="Undo" title="Undo (Ctrl+Z)"></button>
+        <button type="button" id="redo" class="icon" aria-label="Redo" title="Redo (Ctrl+Shift+Z)"></button>
+        <button type="button" id="keep" title="Save to library (Ctrl+S)">
+          <span>Save<i> to library</i></span>
+        </button>
+        <button type="button" id="share" title="Share this coat"><span>Share</span></button>
+        <button type="button" id="export" popovertarget="export-menu"><span>Export</span></button>
       </div>
-      <div class="hero-art"><div id="hero-flat"></div><div id="hero-solid"></div></div>
-    </section>
-    <section class="set">
-      <h2>One name, a whole matching set</h2>
-      <div id="home-set"></div>
-    </section>
-    <section>
-      <h2>Drawn, painted, printed or cast</h2>
-      <p>The same arms in every style. Choose one to open it in the editor.</p>
-      <div id="home-styles"></div>
-    </section>
-    <section>
-      <h2>Start from a symbol</h2>
-      <p>Beasts, tools, adventuring classes and fantasy peoples. Choose one and see it on arms above.</p>
-      <div id="home-symbols"></div>
-    </section>
-    <section class="facts">
-      <h2>Then make it yours</h2>
-      <dl>
-        <div><dt>Change any part</dt><dd>Recolour it, move it, swap it, or fill single areas by hand. Add symbols, words and your own fonts.</dd></div>
-        <div><dt>Turn it in 3D</dt><dd>Gilt, steel, bronze, stone or oak, with paint fresh or worn. You set the relief and the detail.</dd></div>
-        <div><dt>Take it with you</dt><dd>Save SVG, PNG or a 3D model, or share a link that holds the whole design.</dd></div>
-        <div><dt>Keep your favourites</dt><dd>The library stays in this browser. Coatery needs no account and uploads nothing.</dd></div>
-      </dl>
-    </section>
-    <footer><img src="/logo.svg" alt="" width="22" height="26"><span>Coatery</span><button type="button" class="link" data-go="create">Create</button><button type="button" class="link" data-go="explore">Explore</button><button type="button" class="link" data-go="library">Library</button></footer>
-  </main>
+      <a
+        id="github"
+        class="icon away"
+        href="https://github.com/SaveZeQueen/Coatery"
+        target="_blank"
+        rel="noopener"
+        aria-label="Coatery on GitHub"
+        title="Coatery on GitHub"
+      ></a>
+      <a
+        id="kofi"
+        class="icon away"
+        href="https://ko-fi.com/savezequeen"
+        target="_blank"
+        rel="noopener"
+        aria-label="Support me on Ko-fi"
+        title="Support me on Ko-fi"
+      ></a>
+      <button type="button" id="theme" class="icon"></button>
+      <div id="export-menu" popover aria-label="Export"></div>
+    </header>
 
-  <main id="create" tabindex="-1" hidden>
-    <nav id="tabs" aria-label="Tools"></nav>
-    <aside id="panel" aria-labelledby="panel-title" tabindex="-1">
-      <div class="panel-head"><h2 id="panel-title"></h2><button type="button" id="new" class="primary" title="New arms (space bar)"><span>New arms</span></button></div>
-      <div id="panel-body"></div>
-    </aside>
-    <section id="stage" aria-label="Your coat">
-      <div id="tools" role="toolbar" aria-label="Drawing tools"></div>
-      <div class="view">
-        <div id="gl-room"><canvas id="gl" tabindex="0" aria-label="3D view. Drag or use the arrow keys to turn, scroll to zoom." hidden></canvas></div>
-        <div id="flat"><div class="fit"><div id="sheet"></div><div id="mark" hidden></div></div></div>
-        <div id="zoom" role="group" aria-label="Zoom"></div>
-        <p id="stage-note" role="status" hidden></p>
+    <main id="home" class="page" tabindex="-1" hidden>
+      <section class="hero">
+        <div class="hero-say">
+          <h1>Every name has a coat of arms</h1>
+          <p>
+            Type yours. Coatery grows its arms from the real grammar of heraldry, and the same name always
+            gets the same arms.
+          </p>
+          <form id="hero-form">
+            <label for="hero-name">Name</label>
+            <div class="hero-field">
+              <input id="hero-name" type="text" maxlength="60" autocomplete="off" spellcheck="false" /><button
+                type="button"
+                id="hero-roll"
+                class="icon"
+                aria-label="Try another name"
+                title="Try another name"
+              ></button>
+            </div>
+            <button type="submit" class="primary">Edit these arms</button>
+          </form>
+          <p class="blazon"><span id="hero-blazon"></span></p>
+        </div>
+        <div class="hero-art">
+          <div id="hero-flat"></div>
+          <div id="hero-solid"></div>
+        </div>
+      </section>
+      <section class="set">
+        <h2>One name, a whole matching set</h2>
+        <div id="home-set"></div>
+      </section>
+      <section>
+        <h2>Drawn, painted, printed or cast</h2>
+        <p>The same arms in every style. Choose one to open it in the editor.</p>
+        <div id="home-styles"></div>
+      </section>
+      <section>
+        <h2>Start from a symbol</h2>
+        <p>Beasts, tools, adventuring classes and fantasy peoples. Choose one and see it on arms above.</p>
+        <div id="home-symbols"></div>
+      </section>
+      <section class="facts">
+        <h2>Then make it yours</h2>
+        <dl>
+          <div>
+            <dt>Change any part</dt>
+            <dd>
+              Recolour it, move it, swap it, or fill single areas by hand. Add symbols, words and your own
+              fonts.
+            </dd>
+          </div>
+          <div>
+            <dt>Turn it in 3D</dt>
+            <dd>
+              Gilt, steel, bronze, stone or oak, with paint fresh or worn. You set the relief and the detail.
+            </dd>
+          </div>
+          <div>
+            <dt>Take it with you</dt>
+            <dd>Save SVG, PNG or a 3D model, or share a link or seed that brings back the exact coat.</dd>
+          </div>
+          <div>
+            <dt>Keep your favourites</dt>
+            <dd>The library stays in this browser. Coatery needs no account and uploads nothing.</dd>
+          </div>
+        </dl>
+      </section>
+      <section class="free">
+        <h2>Free, for games and anything else</h2>
+        <p>
+          I made Coatery for my fantasy world generator, which needed a coat of arms for every noble house.
+          Good heraldry assets were hard to find and expensive, so I built my own tool, and now anyone can use
+          it. Commercial projects too.
+        </p>
+        <p>Want to add an emblem or improve something? Please do. The code is on GitHub.</p>
+        <div class="btns">
+          <a class="button kofi" href="https://ko-fi.com/savezequeen" target="_blank" rel="noopener"
+            >Support me on Ko-fi</a
+          ><a class="button" href="https://github.com/SaveZeQueen/Coatery" target="_blank" rel="noopener"
+            >Code on GitHub</a
+          >
+        </div>
+      </section>
+      <footer>
+        <img src="/logo.svg" alt="" width="22" height="26" /><span>Coatery</span
+        ><button type="button" class="link" data-go="create">Create</button
+        ><button type="button" class="link" data-go="explore">Explore</button
+        ><button type="button" class="link" data-go="library">Library</button
+        ><a class="link" href="https://github.com/SaveZeQueen/Coatery" target="_blank" rel="noopener"
+          >GitHub</a
+        ><a class="link" href="https://ko-fi.com/savezequeen" target="_blank" rel="noopener">Ko-fi</a
+        ><a
+          class="link"
+          href="https://github.com/SaveZeQueen/Coatery/blob/main/LICENSE"
+          target="_blank"
+          rel="noopener"
+          >License</a
+        >
+      </footer>
+    </main>
+
+    <main id="create" tabindex="-1" hidden>
+      <nav id="tabs" aria-label="Tools"></nav>
+      <aside id="panel" aria-labelledby="panel-title" tabindex="-1">
+        <div class="panel-head">
+          <h2 id="panel-title"></h2>
+          <button type="button" id="new" class="primary" title="New arms (space bar)">
+            <span>New arms</span>
+          </button>
+        </div>
+        <div id="panel-body"></div>
+      </aside>
+      <section id="stage" aria-label="Your coat">
+        <div id="tools" role="toolbar" aria-label="Drawing tools"></div>
+        <div class="view">
+          <div id="gl-room">
+            <canvas
+              id="gl"
+              tabindex="0"
+              aria-label="3D view. Drag or use the arrow keys to turn, scroll to zoom."
+              hidden
+            ></canvas>
+          </div>
+          <div id="flat">
+            <div class="fit">
+              <div id="sheet"></div>
+              <div id="mark" hidden></div>
+            </div>
+          </div>
+          <div id="zoom" role="group" aria-label="Zoom"></div>
+          <p id="stage-note" role="status" hidden></p>
+        </div>
+        <div class="caption"><strong id="title-name"></strong> <span id="title-blazon"></span></div>
+        <div id="forms" role="group" aria-label="Form"></div>
+      </section>
+    </main>
+
+    <main id="explore" class="page" tabindex="-1" hidden>
+      <div class="page-head">
+        <h2>Explore</h2>
+        <p>
+          New coats from random seeds. Filter for what you want, open one to edit it, or save it with the
+          heart.
+        </p>
+        <div id="explore-tools" class="page-tools"></div>
       </div>
-      <div class="caption"><strong id="title-name"></strong> <span id="title-blazon"></span></div>
-      <div id="forms" role="group" aria-label="Form"></div>
-    </section>
-  </main>
+      <div id="explore-grid"></div>
+      <div class="page-foot">
+        <p id="explore-status" role="status"></p>
+        <button type="button" id="explore-more">Load more coats</button>
+        <button type="button" id="explore-fresh" class="primary" hidden>New set</button>
+      </div>
+    </main>
 
-  <main id="explore" class="page" tabindex="-1" hidden>
-    <div class="page-head"><h2>Explore</h2><p>Every coat follows your rules for new arms. Open one to edit it, or save it with the heart.</p><div id="explore-tools" class="page-tools"></div></div>
-    <div id="explore-grid"></div>
-  </main>
-
-  <main id="library" class="page" tabindex="-1" hidden>
-    <div class="page-head"><h2>Library</h2><p id="library-count"></p><div id="library-tools" class="page-tools"></div></div>
-    <div id="library-none"></div>
-    <div id="library-grid"></div>
-  </main>
-  <div id="toast" role="status"></div>
-  <script type="module" src="/src/app/main.js"></script>
-</body>
+    <main id="library" class="page" tabindex="-1" hidden>
+      <div class="page-head">
+        <h2>Library</h2>
+        <p id="library-count"></p>
+        <div id="library-tools" class="page-tools"></div>
+      </div>
+      <div id="library-none"></div>
+      <div id="library-grid"></div>
+    </main>
+    <dialog id="share-box" class="sheet small" aria-label="Share"></dialog>
+    <div id="toast" role="status"></div>
+    <script type="module" src="/src/app/main.js"></script>
+  </body>
 </html>

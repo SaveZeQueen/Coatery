@@ -11,6 +11,7 @@ export function hash(str) {
   return (h ^ (h >>> 16)) >>> 0;
 }
 
+/** A small seeded generator. The same seed always gives the same numbers. */
 export class Rng {
   constructor(seed) {
     this.seed = String(seed);
@@ -22,15 +23,25 @@ export class Rng {
     t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
     return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
   }
-  range(a, b) { return a + (b - a) * this.next(); }
-  int(a, b) { return Math.floor(this.range(a, b + 1)); }
-  chance(p) { return this.next() < p; }
-  pick(list) { return list[Math.floor(this.next() * list.length)]; }
+  range(a, b) {
+    return a + (b - a) * this.next();
+  }
+  int(a, b) {
+    return Math.floor(this.range(a, b + 1));
+  }
+  chance(p) {
+    return this.next() < p;
+  }
+  pick(list) {
+    return list[Math.floor(this.next() * list.length)];
+  }
   /** Pick from [[weight, value], ...]. */
   weighted(table) {
     let r = this.next() * table.reduce((a, [w]) => a + w, 0);
     for (const [w, v] of table) if ((r -= w) < 0) return v;
     return table[table.length - 1][1];
   }
-  fork(label) { return new Rng(`${this.seed}/${label}`); }
+  fork(label) {
+    return new Rng(`${this.seed}/${label}`);
+  }
 }

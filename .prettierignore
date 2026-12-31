@@ -1,0 +1,9 @@
+dist
+node_modules
+docs
+public
+package-lock.json
+# Symbols are lists of coordinates, which read better kept compact.
+src/core/charges.js
+src/core/beasts.js
+src/core/fantasy.js

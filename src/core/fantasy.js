@@ -2,6 +2,7 @@
 import { limb, move } from './geom.js';
 import { PI, circle, rect, P, S, sym, symPoly, both, star, turn, sector, mark, def } from './draw.js';
 
+/** Move, scale and turn a list of polygons. */
 const at = (polys, x, y, s = 1, r = 0) => polys.map((p) => move(p, x, y, s, r));
 /** A tool drawn upright, then crossed with its mirror image. */
 const crossed = (polys, a = 0.72) => both(at(polys, 0, 0, 1, a));
@@ -65,7 +66,9 @@ def('rune-stone', 'rune stone', 'rune stones', C('arcane'), [S([[-24, 48, 1], [-
 
 // ---- Peoples: front-facing heads ----
 const R = (...a) => ['people', 'fantasy', ...a];
+/** A pair of eyes, tilted by `slant`. */
 const eyes = (y = -4, w = 12, slant = 2) => both([S([[5, y + slant, 1], [5 + w * 0.5, y - 3], [5 + w, y - slant * 0.6, 1], [5 + w * 0.5, y + 3]])]);
+/** A pair of eyebrows. */
 const brow = (y = -11, slant = 4) => both([mark([3, y + slant, 0], [10, y, 3], [20, y - 1, 0])]);
 const nose = mark([0, -4, 0], [3, 8, 2], [-3, 12, 1.4]);
 def('human', "knight's head", "knights' heads", R('martial'),

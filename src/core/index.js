@@ -11,7 +11,15 @@ import { makeName, makeMotto } from './names.js';
  */
 export function generate(seed, options = {}) {
   const rng = new Rng(seed);
-  const complexity = options.complexity ?? rng.fork('complexity').weighted([[2, 1], [4, 2], [5, 3], [3, 4], [1, 5]]);
+  const complexity =
+    options.complexity ??
+    rng.fork('complexity').weighted([
+      [2, 1],
+      [4, 2],
+      [5, 3],
+      [3, 4],
+      [1, 5],
+    ]);
   const coat = options.blazon ? read(options.blazon) : growCoat(rng, { ...options, complexity });
   return {
     seed: String(seed),
@@ -29,6 +37,18 @@ export { CHARGES, CHARGE_IDS, THEMES } from './charges.js';
 export { SHAPES, FORMS } from './shapes.js';
 export { STYLES, ROLES } from './styles.js';
 export { FONTS, fontOf } from './fonts.js';
-export { MANTLES, HELMS, CROWNS, FLANKS, RIBBONS, BACKDROPS, FRAMES, STANDS, WAX, BORDERS } from './ornament.js';
+export {
+  MANTLES,
+  HELMS,
+  CROWNS,
+  FLANKS,
+  RIBBONS,
+  BACKDROPS,
+  FRAMES,
+  STANDS,
+  WAX,
+  BORDERS,
+} from './ornament.js';
 export { LINES } from './geom.js';
+export { pixelate, pixelSvg, dots, SAMPLES, PIXEL_OUTLINES } from './pixel.js';
 export { Rng } from './rng.js';

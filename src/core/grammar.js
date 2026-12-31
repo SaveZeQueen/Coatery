@@ -11,19 +11,31 @@ import { TINCTURES, SOLIDS, FURS, PALETTES, deltaE, solidOf } from './tinctures.
 import { CHARGES, CHARGE_IDS } from './charges.js';
 
 export const DIVISIONS = {
-  'per-pale': { name: 'Per pale', w: 4, line: true }, 'per-fess': { name: 'Per fess', w: 3, line: true },
-  'per-bend': { name: 'Per bend', w: 3, line: true }, 'per-bend-sinister': { name: 'Per bend sinister', w: 2, line: true },
-  'per-chevron': { name: 'Per chevron', w: 2.4, line: true }, quarterly: { name: 'Quarterly', w: 3 },
-  'per-saltire': { name: 'Per saltire', w: 2 }, gyronny: { name: 'Gyronny', w: 1.6 },
-  gurges: { name: 'Gyronny arrondy', w: 1 }, 'per-pall': { name: 'Per pall', w: 1.2, three: true },
-  'tierced-pale': { name: 'Tierced per pale', w: 0.8, three: true }, 'tierced-fess': { name: 'Tierced per fess', w: 0.8, three: true },
+  'per-pale': { name: 'Per pale', w: 4, line: true },
+  'per-fess': { name: 'Per fess', w: 3, line: true },
+  'per-bend': { name: 'Per bend', w: 3, line: true },
+  'per-bend-sinister': { name: 'Per bend sinister', w: 2, line: true },
+  'per-chevron': { name: 'Per chevron', w: 2.4, line: true },
+  quarterly: { name: 'Quarterly', w: 3 },
+  'per-saltire': { name: 'Per saltire', w: 2 },
+  gyronny: { name: 'Gyronny', w: 1.6 },
+  gurges: { name: 'Gyronny arrondy', w: 1 },
+  'per-pall': { name: 'Per pall', w: 1.2, three: true },
+  'tierced-pale': { name: 'Tierced per pale', w: 0.8, three: true },
+  'tierced-fess': { name: 'Tierced per fess', w: 0.8, three: true },
 };
 export const VARIATIONS = {
-  barry: { name: 'Barry', w: 2.2, line: true, count: [6, 8, 10] }, paly: { name: 'Paly', w: 2, line: true, count: [6, 8] },
-  bendy: { name: 'Bendy', w: 2, line: true, count: [6, 8] }, 'bendy-sinister': { name: 'Bendy sinister', w: 0.8, line: true, count: [6, 8] },
-  chevronny: { name: 'Chevronny', w: 1.3, line: true, count: [6, 8] }, chequy: { name: 'Chequy', w: 1.8 },
-  lozengy: { name: 'Lozengy', w: 1.5 }, fusily: { name: 'Fusily', w: 0.7 }, papellony: { name: 'Papellony', w: 0.8 },
-  fretty: { name: 'Fretty', w: 1.2 }, masoned: { name: 'Masoned', w: 0.6 },
+  barry: { name: 'Barry', w: 2.2, line: true, count: [6, 8, 10] },
+  paly: { name: 'Paly', w: 2, line: true, count: [6, 8] },
+  bendy: { name: 'Bendy', w: 2, line: true, count: [6, 8] },
+  'bendy-sinister': { name: 'Bendy sinister', w: 0.8, line: true, count: [6, 8] },
+  chevronny: { name: 'Chevronny', w: 1.3, line: true, count: [6, 8] },
+  chequy: { name: 'Chequy', w: 1.8 },
+  lozengy: { name: 'Lozengy', w: 1.5 },
+  fusily: { name: 'Fusily', w: 0.7 },
+  papellony: { name: 'Papellony', w: 0.8 },
+  fretty: { name: 'Fretty', w: 1.2 },
+  masoned: { name: 'Masoned', w: 0.6 },
 };
 export const ORDINARIES = {
   fess: { name: 'fess', w: 3, line: true, on: [1, 3, 3], free: [2, 3, 6] },
@@ -44,16 +56,36 @@ export const ORDINARIES = {
   fret: { name: 'fret', w: 0.7, on: [], free: [] },
 };
 export const PERIPHERALS = {
-  chief: { name: 'chief', w: 4, line: true, on: [0, 1, 3, 3, 3] }, base: { name: 'base', w: 1, line: true, on: [0, 1] },
-  canton: { name: 'canton', w: 1.4, on: [0, 1, 1] }, bordure: { name: 'bordure', w: 4, on: [0, 0, 0, 8] },
-  orle: { name: 'orle', w: 1.6, on: [0] }, tressure: { name: 'tressure', w: 1, on: [0] },
+  chief: { name: 'chief', w: 4, line: true, on: [0, 1, 3, 3, 3] },
+  base: { name: 'base', w: 1, line: true, on: [0, 1] },
+  canton: { name: 'canton', w: 1.4, on: [0, 1, 1] },
+  bordure: { name: 'bordure', w: 4, on: [0, 0, 0, 8] },
+  orle: { name: 'orle', w: 1.6, on: [0] },
+  tressure: { name: 'tressure', w: 1, on: [0] },
 };
-const LINE_W = [[13, 'straight'], [1.3, 'engrailed'], [1, 'invected'], [1.8, 'wavy'], [1, 'nebuly'], [1.5, 'indented'], [0.9, 'dancetty'], [1.6, 'embattled'], [0.8, 'raguly'], [0.8, 'dovetailed'], [0.6, 'potenty'], [0.6, 'urdy']];
+const LINE_W = [
+  [13, 'straight'],
+  [1.3, 'engrailed'],
+  [1, 'invected'],
+  [1.8, 'wavy'],
+  [1, 'nebuly'],
+  [1.5, 'indented'],
+  [0.9, 'dancetty'],
+  [1.6, 'embattled'],
+  [0.8, 'raguly'],
+  [0.8, 'dovetailed'],
+  [0.6, 'potenty'],
+  [0.6, 'urdy'],
+];
 const COUNTS = { 1: 26, 2: 8, 3: 34, 4: 4, 5: 6, 6: 9 };
 
+/** The tinctures a field shows, as a list. */
 export const fieldTinctures = (f) => (f.type === 'plain' ? [f.t] : f.type === 'semy' ? [f.t] : f.t);
+/** "metal", "colour" or "fur". */
 const cls = (t) => TINCTURES[t].cls;
+/** A typical colour for a tincture, to judge contrast. */
 const hue = (t) => PALETTES.classic[solidOf(t)];
+/** [weight, id] pairs for a weighted pick. */
 const tableOf = (obj) => Object.entries(obj).map(([k, v]) => [v.w, k]);
 
 /** Does `t` obey the rule of tincture against every background tincture? */
@@ -64,6 +96,7 @@ export function lawful(t, bgs) {
   return !kinds.has(cls(t));
 }
 
+/** Grows one coat. Each method expands one rule of the grammar above. */
 class Grower {
   constructor(rng, opt) {
     this.rng = rng;
@@ -74,13 +107,36 @@ class Grower {
     if (!this.pool.some((t) => cls(t) === 'metal')) this.pool = [...this.pool, 'argent'];
     if (!this.pool.some((t) => cls(t) === 'colour')) this.pool = [...this.pool, 'sable'];
   }
-  weight(t) { return { or: 5, argent: 5, gules: 4.5, azure: 4.5, sable: 3.4, vert: 2.6, purpure: 1.4, tenne: 0.5, sanguine: 0.6 }[t] ?? 1; }
-  any(rng, list = this.pool) { return rng.weighted(list.map((t) => [this.weight(t), t])); }
+  weight(t) {
+    return (
+      {
+        or: 5,
+        argent: 5,
+        gules: 4.5,
+        azure: 4.5,
+        sable: 3.4,
+        vert: 2.6,
+        purpure: 1.4,
+        tenne: 0.5,
+        sanguine: 0.6,
+      }[t] ?? 1
+    );
+  }
+  any(rng, list = this.pool) {
+    return rng.weighted(list.map((t) => [this.weight(t), t]));
+  }
   /** A tincture that is lawful and clearly visible on all of `bgs`. */
   against(rng, bgs, avoid = []) {
-    const score = (t) => Math.min(...bgs.flatMap((b) => (TINCTURES[b].fur ?? [b]).map((x, i) => deltaE(hue(t), hue(x)) * (i ? 1.5 : 1))));
+    const score = (t) =>
+      Math.min(
+        ...bgs.flatMap((b) =>
+          (TINCTURES[b].fur ?? [b]).map((x, i) => deltaE(hue(t), hue(x)) * (i ? 1.5 : 1)),
+        ),
+      );
     for (const list of [this.pool, SOLIDS]) {
-      const ok = list.filter((t) => !bgs.includes(t) && !avoid.includes(t) && score(t) > 30 && (!this.strict || lawful(t, bgs)));
+      const ok = list.filter(
+        (t) => !bgs.includes(t) && !avoid.includes(t) && score(t) > 30 && (!this.strict || lawful(t, bgs)),
+      );
       if (ok.length) return this.any(rng, ok);
     }
     return [...SOLIDS].filter((t) => !this.strict || lawful(t, bgs)).sort((a, b) => score(b) - score(a))[0];
@@ -93,18 +149,51 @@ class Grower {
     if (this.opt.charge && CHARGES[this.opt.charge]) return this.opt.charge;
     let ids = CHARGE_IDS;
     if (this.opt.theme) ids = ids.filter((c) => CHARGES[c].tags.includes(this.opt.theme));
-    const fine = new Set(['wyvern', 'lion', 'ship', 'eagle', 'spider', 'harp', 'thistle', 'garb', 'castle', 'bear', 'wolf', 'griffin', 'unicorn', 'pegasus', 'stag', 'phoenix', 'dragon-head']);
+    const fine = new Set([
+      'wyvern',
+      'lion',
+      'ship',
+      'eagle',
+      'spider',
+      'harp',
+      'thistle',
+      'garb',
+      'castle',
+      'bear',
+      'wolf',
+      'griffin',
+      'unicorn',
+      'pegasus',
+      'stag',
+      'phoenix',
+      'dragon-head',
+    ]);
     // Adventuring symbols stay rarer than classic charges until a theme asks for them.
-    const rare = (c) => (!this.opt.theme && CHARGES[c].tags.some((t) => t === 'class' || t === 'people') ? 0.4 : 1);
+    const rare = (c) =>
+      !this.opt.theme && CHARGES[c].tags.some((t) => t === 'class' || t === 'people') ? 0.4 : 1;
     return rng.weighted(ids.map((c) => [CHARGES[c].weight * rare(c) * (small && fine.has(c) ? 0.25 : 1), c]));
   }
 
   coat(depth = 0) {
-    const r = this.rng.fork(`coat${depth}`), c = this.opt.complexity ?? 3;
+    const r = this.rng.fork(`coat${depth}`);
+    const c = this.opt.complexity ?? 3;
     const free = !this.opt.field && !this.opt.ordinary && !this.opt.charge && !this.opt.count;
-    const kind = this.opt.marshal ?? (depth === 0 && free && c >= 4 ? r.weighted([[c === 5 ? 5 : 9, 'simple'], [1.6, 'quarterly'], [0.8, 'impaled']]) : 'simple');
+    const kind =
+      this.opt.marshal ??
+      (depth === 0 && free && c >= 4
+        ? r.weighted([
+            [c === 5 ? 5 : 9, 'simple'],
+            [1.6, 'quarterly'],
+            [0.8, 'impaled'],
+          ])
+        : 'simple');
     if (depth === 0 && (kind === 'quarterly' || kind === 'impaled')) {
-      const part = (k) => new Grower(this.rng.fork(`${kind}${k}`), { ...this.opt, marshal: 'simple', complexity: Math.min(2, c) }).coat(1);
+      const part = (k) =>
+        new Grower(this.rng.fork(`${kind}${k}`), {
+          ...this.opt,
+          marshal: 'simple',
+          complexity: Math.min(2, c),
+        }).coat(1);
       const out = { type: kind, parts: [part(1), part(2)] };
       if (kind === 'quarterly' && r.chance(0.3)) out.over = part(3);
       return out;
@@ -114,9 +203,15 @@ class Grower {
 
   field(r, c) {
     const o = this.opt.field;
-    let type = r.weighted([[c < 2 ? 70 : 44, 'plain'], [c < 2 ? 14 : 26, 'division'], [c < 2 ? 10 : 20, 'variation'], [c < 2 ? 3 : 9, 'semy']]);
+    let type = r.weighted([
+      [c < 2 ? 70 : 44, 'plain'],
+      [c < 2 ? 14 : 26, 'division'],
+      [c < 2 ? 10 : 20, 'variation'],
+      [c < 2 ? 3 : 9, 'semy'],
+    ]);
     if (this.opt.charge && type === 'semy' && !o) type = 'plain';
-    if (o) type = o in DIVISIONS ? 'division' : o in VARIATIONS ? 'variation' : o === 'semy' ? 'semy' : 'plain';
+    if (o)
+      type = o in DIVISIONS ? 'division' : o in VARIATIONS ? 'variation' : o === 'semy' ? 'semy' : 'plain';
     const a = this.any(r);
     if (type === 'plain') {
       if (o && TINCTURES[o]) return { type, t: o };
@@ -125,11 +220,13 @@ class Grower {
     const b = this.against(r, [a]);
     if (type === 'semy') return { type, t: a, charge: this.charge(r, true), ct: b };
     if (type === 'division') {
-      const kind = o ?? r.weighted(tableOf(DIVISIONS)), D = DIVISIONS[kind];
+      const kind = o ?? r.weighted(tableOf(DIVISIONS));
+      const D = DIVISIONS[kind];
       const t = D.three ? [a, b, this.against(r, [b], [a])] : [a, b];
       return { type, kind, line: D.line ? this.line(r, 0.35) : 'straight', t };
     }
-    const kind = o ?? r.weighted(tableOf(VARIATIONS)), V = VARIATIONS[kind];
+    const kind = o ?? r.weighted(tableOf(VARIATIONS));
+    const V = VARIATIONS[kind];
     const line = V.line ? this.line(r, 0.2) : 'straight';
     return { type, kind, n: V.count ? r.pick(V.count) : 0, line, t: [a, b] };
   }
@@ -143,29 +240,44 @@ class Grower {
   }
 
   simple(c) {
-    const fr = this.rng.fork('field'), or = this.rng.fork('ordinary'), cr = this.rng.fork('charges'), pr = this.rng.fork('edge');
-    const field = this.field(fr, c), bgs = fieldTinctures(field);
+    const fr = this.rng.fork('field');
+    const or = this.rng.fork('ordinary');
+    const cr = this.rng.fork('charges');
+    const pr = this.rng.fork('edge');
+    const field = this.field(fr, c);
+    const bgs = fieldTinctures(field);
     const busy = field.type === 'variation' || field.type === 'semy';
     const coat = { type: 'simple', field, ordinary: null, charges: null, edges: [] };
 
     // Ordinary
     const wantCharge = !!(this.opt.charge || this.opt.count);
-    const pOrd = [0, 0.3, 0.42, 0.52, 0.6, 0.72][c] * (field.type === 'division' ? 0.55 : busy ? 0.9 : 1) * (wantCharge ? 0.6 : 1);
+    const pOrd =
+      [0, 0.3, 0.42, 0.52, 0.6, 0.72][c] *
+      (field.type === 'division' ? 0.55 : busy ? 0.9 : 1) *
+      (wantCharge ? 0.6 : 1);
     const want = this.opt.ordinary ? this.opt.ordinary !== 'none' : or.chance(pOrd);
     if (want) {
-      const kind = this.opt.ordinary ?? or.weighted(tableOf(ORDINARIES)), O = ORDINARIES[kind];
-      const cc = field.type === 'division' && field.t.length === 2 && field.line === 'straight' && or.chance(0.5);
+      const kind = this.opt.ordinary ?? or.weighted(tableOf(ORDINARIES));
+      const O = ORDINARIES[kind];
+      const cc =
+        field.type === 'division' && field.t.length === 2 && field.line === 'straight' && or.chance(0.5);
       const t = cc ? 'counterchanged' : this.against(or, bgs);
       coat.ordinary = { kind, line: O.line ? this.line(or) : 'straight', t, on: null };
       const roomy = !busy && O.free.length;
-      const mode = cr.weighted([[c < 2 && !wantCharge ? 4 : 1.4, 'none'], [!cc && O.on.length ? 3 : 0, 'on'], [roomy ? 3 : 0, 'around'], [c >= 4 && roomy && !cc && O.on.length ? 2.4 : 0, 'both']]);
+      const mode = cr.weighted([
+        [c < 2 && !wantCharge ? 4 : 1.4, 'none'],
+        [!cc && O.on.length ? 3 : 0, 'on'],
+        [roomy ? 3 : 0, 'around'],
+        [c >= 4 && roomy && !cc && O.on.length ? 2.4 : 0, 'both'],
+      ]);
       if (mode === 'on' || mode === 'both') coat.ordinary.on = this.group(cr, O.on, [t]);
       if (mode === 'around' || mode === 'both') coat.charges = this.group(cr, O.free, bgs, field);
     }
     // Charges alone upon the field
     const bare = !coat.ordinary;
     if (bare && field.type !== 'semy') {
-      const p = field.type === 'plain' ? (TINCTURES[field.t].fur ? 0.8 : 1) : field.type === 'division' ? 0.7 : 0.45;
+      const p =
+        field.type === 'plain' ? (TINCTURES[field.t].fur ? 0.8 : 1) : field.type === 'division' ? 0.7 : 0.45;
       if (this.opt.count !== 0 && (wantCharge || cr.chance(p))) {
         const counts = busy ? [1, 1, 3] : Object.entries(COUNTS).flatMap(([n, w]) => Array(w).fill(+n));
         coat.charges = this.group(cr, this.opt.count ? [this.opt.count] : counts, bgs, field);
@@ -175,23 +287,33 @@ class Grower {
     }
     // Edges
     const pEdge = [0, 0, 0.24, 0.4, 0.6, 0.85][c];
-    const eligible = tableOf(PERIPHERALS).filter(([, k]) => !(k === 'chief' && ['pile', 'pall', 'pale'].includes(coat.ordinary?.kind))
-      && !(k === 'canton' && (coat.ordinary || coat.charges)) && !(k === 'base' && (coat.ordinary || (coat.charges && coat.charges.n > 3)))
-      && !(['orle', 'tressure'].includes(k) && coat.ordinary) && !(busy && k === 'orle'));
+    const eligible = tableOf(PERIPHERALS).filter(
+      ([, k]) =>
+        !(k === 'chief' && ['pile', 'pall', 'pale'].includes(coat.ordinary?.kind)) &&
+        !(k === 'canton' && (coat.ordinary || coat.charges)) &&
+        !(k === 'base' && (coat.ordinary || (coat.charges && coat.charges.n > 3))) &&
+        !(['orle', 'tressure'].includes(k) && coat.ordinary) &&
+        !(busy && k === 'orle'),
+    );
     const forced = this.opt.edge && this.opt.edge !== 'none' ? this.opt.edge : null;
-    if (forced || (this.opt.edge !== 'none' && pr.chance(pEdge))) coat.edges.push(this.edge(pr, forced ?? pr.weighted(eligible), coat, bgs, c));
-    if (!this.opt.edge && c >= 4 && coat.edges[0]?.kind === 'chief' && pr.chance(0.35)) coat.edges.push(this.edge(pr, 'bordure', coat, bgs, 1, [coat.edges[0].t]));
+    if (forced || (this.opt.edge !== 'none' && pr.chance(pEdge)))
+      coat.edges.push(this.edge(pr, forced ?? pr.weighted(eligible), coat, bgs, c));
+    if (!this.opt.edge && c >= 4 && coat.edges[0]?.kind === 'chief' && pr.chance(0.35))
+      coat.edges.push(this.edge(pr, 'bordure', coat, bgs, 1, [coat.edges[0].t]));
     return coat;
   }
 
   edge(r, kind, coat, bgs, c, avoid = []) {
-    const E = PERIPHERALS[kind], main = coat.charges?.t;
+    const E = PERIPHERALS[kind];
+    const main = coat.charges?.t;
     let t = this.against(r, bgs, avoid);
-    if (main && !avoid.includes(main) && main !== 'counterchanged' && lawful(main, bgs) && r.chance(0.45)) t = main;
+    if (main && !avoid.includes(main) && main !== 'counterchanged' && lawful(main, bgs) && r.chance(0.45))
+      t = main;
     const out = { kind, line: E.line ? this.line(r, 0.35) : 'straight', t, on: null };
     const n = c >= 2 ? r.pick(E.on) : 0;
     if (n) out.on = { n, charge: this.charge(r, true), t: this.against(r, [t]) };
-    if (out.on && kind === 'bordure') out.on.charge = r.pick(['roundel', 'mullet', 'billet', 'cross-patty', 'fleur-de-lis', 'trefoil']);
+    if (out.on && kind === 'bordure')
+      out.on.charge = r.pick(['roundel', 'mullet', 'billet', 'cross-patty', 'fleur-de-lis', 'trefoil']);
     return out;
   }
 }
@@ -203,12 +325,18 @@ export const growCoat = (rng, opt = {}) => new Grower(rng, opt).coat();
 export function emblem(coat) {
   if (coat.type !== 'simple') return emblem(coat.over ?? coat.parts[0]) ?? emblem(coat.parts[1]);
   const { field, ordinary, charges, edges } = coat;
-  return charges?.charge ?? ordinary?.on?.charge ?? edges.find((e) => e.on && e.kind !== 'bordure')?.on.charge ?? (field.type === 'semy' ? field.charge : null);
+  return (
+    charges?.charge ??
+    ordinary?.on?.charge ??
+    edges.find((e) => e.on && e.kind !== 'bordure')?.on.charge ??
+    (field.type === 'semy' ? field.charge : null)
+  );
 }
 /** Every tincture used, most prominent first. */
 export function tincturesOf(coat) {
   if (coat.type !== 'simple') return [...new Set(coat.parts.flatMap(tincturesOf))];
-  const { field, ordinary, charges, edges } = coat, all = [...fieldTinctures(field)];
+  const { field, ordinary, charges, edges } = coat;
+  const all = [...fieldTinctures(field)];
   if (field.type === 'semy') all.push(field.ct);
   for (const x of [ordinary, charges, ...edges]) if (x) all.push(x.t, x.on?.t);
   return [...new Set(all.filter((t) => t && t !== 'counterchanged').flatMap((t) => TINCTURES[t].fur ?? [t]))];

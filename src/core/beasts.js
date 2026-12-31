@@ -4,9 +4,13 @@ import { PI, circle, S, mark, tufts, def, CHARGES } from './draw.js';
 
 /** A furred neck: the solid shape and the tufts that stand off it. */
 const ruff = (pts, o) => [limb(pts), ...tufts(pts, o)];
+/** Three claws at the end of a limb pointing along angle a. */
 const claws = (x, y, a, s = 1) => [-0.6, -0.05, 0.5].map((k) => move(S([[-2.2, -1, 1], [-0.6, 5], [1.4, 9, 1], [2.4, 4], [2.2, -1, 1]]), x, y, s, a - PI / 2 + k));
+/** Three round toes. */
 const paw = (x, y, a, s = 1) => [-0.6, 0, 0.6].map((k) => move(circle(0, 2.6, 2.9, 3.5, 14), x, y, s, a - PI / 2 + k));
+/** A hoof. */
 const hoof = (x, y, a) => [move([[-3.4, -2], [3.4, -2], [4.6, 6], [-4.6, 6]], x, y, 1, a - PI / 2)];
+/** Three long curved toes. */
 const talon = (x, y, a) => [-0.7, 0, 0.7].map((k) => move(limb([[0, -1, 4], [0, 5, 3.4], [1.5, 10, 0]]), x, y, 1, a - PI / 2 + k));
 
 const WING = {
@@ -17,6 +21,7 @@ const WING = {
   detail: [mark([12, -20], [21, -34], [30, -48]), ...Array.from({ length: 5 }, (_, i) => mark([33 - i * 4.6, -44 + i * 6.2, 0], [39 - i * 4.4, -35 + i * 6.4, 1.6], [43 - i * 4.2, -26 + i * 6, 0]))],
 };
 
+/** Assemble a rampant beast from its parts. Returns [polygons, options] for def(). */
 function beast({ head, foot, fore = foot, tail, shag = 1, bulk = 1, wing, neck = 1 }) {
   const parts = [], detail = [], accent = [];
   const trunk = [[-13, -14], [-15.5, -2], [-9, 11], [1, 22], [12, 30], [21, 26], [18, 12], [11, -2], [8, -16], [0, -24]].map(([x, y]) => [x * (0.35 + 0.65 * bulk) + (1 - bulk) * 2, y]);
@@ -51,6 +56,7 @@ function beast({ head, foot, fore = foot, tail, shag = 1, bulk = 1, wing, neck =
 
 // ---- Tails ----
 const plume = () => ({ parts: [limb([[17, 23, 7], [31, 25, 5.4], [35, 11, 5], [27, 0, 4.8], [28, -11, 4.8], [37, -17, 5], [39, -27, 5]], 9), S([[37, -23], [29, -28, 1], [33, -31], [29, -40, 1], [36, -37], [38, -50, 1], [43, -39], [51, -42, 1], [46, -31], [51, -25, 1], [44, -23]]), S([[29, 4], [22, 3, 1], [25, 9], [19, 12, 1], [30, 13]])], detail: [mark([39, -27], [38, -35], [39, -44]), mark([43, -28], [45, -34], [48, -39])] });
+/** Tails, each a function so every beast gets its own copy. */
 const stub = () => ({ parts: [S([[16, 18], [24, 13], [32, 17, 1], [28, 24], [31, 29, 1], [20, 28]])] });
 const brush = () => ({ parts: [limb([[16, 22, 8], [28, 22, 9], [36, 10, 13], [35, -6, 13], [42, -22, 0]], 9), ...tufts([[28, 22, 9], [36, 10, 13], [35, -6, 13], [40, -18, 5]], { n: 5, len: 7 })], detail: [mark([32, 14], [36, 2], [38, -12])] });
 const flowing = () => ({ parts: [limb([[16, 20, 7], [28, 12, 10], [38, 18, 12], [40, 34, 10], [48, 44, 0]], 9), limb([[20, 18, 6], [32, 18, 9], [36, 32, 8], [32, 46, 0]], 9)], detail: [mark([26, 14], [36, 22], [39, 36]), mark([30, 22], [34, 32], [32, 42])] });
@@ -85,6 +91,7 @@ const WOLF = () => ({
   detail: [S([[-26, -43, 1], [-20, -45], [-18, -42, 1], [-22, -41]]), S([[-45, -36], [-41, -40], [-38, -37, 1], [-42, -34]]), S([[-16, -57, 1], [-11, -50], [-15, -49]]), mark([-10, -40, 0], [-5, -32, 1.8], [-8, -24, 0]), mark([-2, -38, 0], [1, -28, 1.8], [-2, -18, 0])],
   accent: [S([[-26, -30.5, 1], [-35, -30.5], [-43, -26, 1], [-34, -27]])],
 });
+/** A horse, with a horn for a unicorn or antlers for a stag. */
 const horse = (horn, antlers) => () => ({
   parts: [
     S([[-44, -30], [-42, -35], [-30, -43], [-22, -50], [-16, -58, 1], [-12, -50], [-2, -42], [6, -26], [8, -10], [-6, -8], [-10, -22], [-16, -28], [-26, -28], [-36, -24], [-42, -25]]),
@@ -103,6 +110,7 @@ const EAGLE = () => ({
   accent: [S([[-34, -43, 1], [-42, -39], [-45, -28, 1], [-39, -31], [-30, -33, 1], [-29, -39]])],
 });
 
+/** Define a beast from its parts. */
 const B = (id, one, many, tags, spec, opts) => { const [parts, o] = beast(spec); def(id, one, many, tags, parts, { ...o, beast: true, ...opts }); CHARGES[id].stands = true; };
 B('lion', 'lion rampant', 'lions rampant', ['beast', 'martial'], { head: LION, foot: 'paw', tail: plume, neck: 0 }, { weight: 2.4 });
 B('bear', 'bear rampant', 'bears rampant', ['beast', 'nature'], { head: BEAR, foot: 'paw', tail: stub, bulk: 1.16, shag: 1.6 }, { weight: 1.1 });

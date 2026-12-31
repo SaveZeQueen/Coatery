@@ -2,17 +2,52 @@
 
 # Coatery
 
-Coatery grows coats of arms from a heraldic grammar and draws them as SVG on the fly. One seed gives you a matching set: shield, full arms, banner, flag, faction badge, icon, wax seal and board piece. Edit any part by hand, view it in 3D, and keep the ones you like in a library.
+I'm building a fantasy world generator, and I needed coats of arms for its noble houses. Lots of them, made on the fly. Finding assets for that turned out to be hard, and the good ones were expensive. So I made my own generator, and I'm giving it away so nobody else has to hit the same wall.
 
-![Full arms in every drawing style](docs/roll.png)
+Type a name or roll a seed and you get a full set: shield, full arms, banner, flag, faction badge, icon, wax seal and board game piece. You can change anything by hand, turn it round in 3D, make it pixel art, and save it as SVG, PNG or a 3D model.
+
+**Try it here: https://savezequeen.github.io/Coatery/**
+
+![Full arms in different drawing styles](docs/roll.png)
 
 ![One coat in all eight forms](docs/forms.png)
 
+![Pixel art shields, banners and wax seals](docs/pixel.png)
+
 ![Wax seals, board pieces and plant borders](docs/pieces.png)
 
-**Try it: https://savezequeen.github.io/Coatery/**
+## Can I use it in my game, book or shop?
 
-## Run it
+Yes. It's free, and that includes **commercial use**. Everything you make with it is yours. You don't have to credit me or ask first, though I'd love to see what you make.
+
+If it saved you some time or money and you want to give something back, you can [support me on Ko-fi](https://ko-fi.com/savezequeen). It's never required.
+
+## Want to add something?
+
+Please do! I'm open to new emblems, better drawings of the ones I have, new styles, bug fixes, all of it. Open an issue with your idea, or send a pull request.
+
+Emblems are the easiest place to start. Each one is a single `def(...)` call in [src/core/charges.js](src/core/charges.js), drawn in a box 100 units wide and high with 0,0 in the middle:
+
+```js
+//  id       one        many        themes        the shape, as an SVG path
+def('kite', 'kite', 'kites', ['craft'], [P('M0 -48L30 -8L0 48L-30 -8Z')]);
+```
+
+That's all it takes. It shows up in the generator, the symbol picker, the filters and the blazon reader by itself. Run `npm test` before you send it, and `npm run format` tidies the layout for you.
+
+## Using the site
+
+- **Create** is the editor. The space bar rolls new arms. Pick a part of the drawing to recolour or drag it, or use the fill tool to paint areas. Ctrl+Z undoes.
+- **Explore** shows new coats in batches, up to 480 in a set. Filter by symbol, theme, pattern, colours and more.
+- **Library** keeps the coats you save. They live in your browser only, so save a backup now and then. Clearing the site's data removes them.
+- **Share** gives you a link or a short code that brings back exactly the same coat, edits included. A plain seed works too. Fonts you upload are not included.
+- **Export** saves SVG, PNG up to 4096 pixels, a GLB model, or a picture of the 3D view.
+
+### Pixel art
+
+Open **Style**, then **Pixel art**, and turn it on. You can set the scale from 16 to 160 pixels across a shield, and pick an outline: tinted (a darker shade of the colour next to it), dark, or none. "PNG, actual pixels" in the Export menu saves one pixel per dot, ready for a game. In 3D, pixel art becomes blocky models with pixel wood.
+
+## Run it yourself
 
 You need Node 20.19 or newer.
 
@@ -21,57 +56,17 @@ npm install
 npm run dev
 ```
 
-Open the address it prints. The front page grows arms from any name you type, and leads into the editor. The sun and moon button switches between the dark theme (the default) and the light one.
+## Use it in your own code
 
-### Create
-
-- **New arms** (or the space bar) grows a new coat.
-- **Arms** sets the field, bands, symbols and edges, combines several coats, and holds the blazon, which you can edit as text.
-- **Style** and **Colours** change the look. Every colour can be replaced, for the whole design or for one area.
-- **Dressing** picks the helm, crest, mantling, supporters, backdrop, frame, border and wax.
-- **Text** sets the name, motto and font. You can add your own TTF, OTF, WOFF or WOFF2 font.
-- **Layers** adds symbols and words anywhere, and moves the arms' own symbols.
-- **3D** sets the material, paint, light and quality.
-
-On the drawing, **Select** (V) picks a part to recolour or move by dragging or with the arrow keys. **Fill** (F) paints single areas. Ctrl+Z undoes.
-
-### Explore and Library
-
-**Explore** is an endless page of new coats. **Save to library** (Ctrl+S) keeps a coat in this browser. Clearing the browser's site data removes the library, so use **Save a backup** to keep a copy or move it to another computer.
-
-### Export
-
-Save as SVG, PNG up to 4096 pixels, a GLB 3D model, or a picture of the 3D view. The address holds the design, so a copied link shares it. A font you uploaded is not part of the link.
-
-## What it can make
-
-| | |
-|---|---|
-| Forms | shield, full arms, banner, flag, badge, icon, wax seal, board piece |
-| Outlines | 16 shields, 7 banners, 6 flags, 9 badges, 5 icons, 3 seals, 6 board pieces |
-| Fields | plain, 6 furs, 12 divisions, 11 patterns, semy |
-| Ordinaries and edges | 16 ordinaries, 6 edges, 12 line styles |
-| Symbols | 152, all drawn in code, including fantasy classes, peoples and creatures |
-| Styles | 23: classic, painted and metal, drawn (pen, pencil, marker, engraving), and print (sticker, logo, stamp, foil, emboss) |
-| Borders | 13: eight plants, an illuminated frame, knotwork, corners, beads, rope |
-| Wax | round, dripping, poured, overflowing, splattered |
-| Palettes and fonts | 9 palettes, 10 fonts |
-| 3D materials | gilt and paint, gold, silver, bronze, copper, steel, iron, stone, oak, ceramic; painted all over, with metals left bare, worn, or unpainted |
-
-## 3D quality
-
-The 3D tab has presets and separate sliders for mesh detail, relief height and softness, edge rounding, outline smoothing, thickness, surface texture and cloth detail. The settings are kept per browser and are not part of a shared link. The highest settings can pass a million triangles and take several seconds to build.
-
-## Use it as a library
-
-The core in `src/core` has no dependencies and needs no browser.
+This is how I use it. The core in `src/core` has no dependencies and doesn't need a browser.
 
 ```js
 import { generate, render } from './src/core/index.js';
 
 const arms = generate('house-varen', { theme: 'beast', complexity: 3 });
+arms.name; // the name of the house
 arms.blazon; // the formal description
-arms.coat;   // the syntax tree
+arms.coat; // the same thing as data
 
 const svg = render(arms, {
   form: 'arms',
@@ -84,46 +79,65 @@ const svg = render(arms, {
 const mine = generate('any-seed', { blazon: 'Azure, a bend Or between two mullets argent' });
 ```
 
-The same seed and options always give the same result.
+The same seed and options always give the same result, so your world only has to remember the seed.
 
-`generate(seed, options)` accepts `complexity` (1 to 5), `field`, `ordinary`, `line`, `charge`, `count`, `theme`, `edge`, `marshal` (`simple`, `quarterly`, `impaled`), `tinctures` (a list), `strict`, `blazon`, `name` and `motto`.
+`generate(seed, options)` takes `complexity` (1 to 5), `field`, `ordinary`, `line`, `charge`, `count`, `theme`, `edge`, `marshal` (`simple`, `quarterly`, `impaled`), `tinctures` (a list), `strict`, `blazon`, `name` and `motto`.
 
-`render(design, options)` accepts `form`, `style`, `palette`, `shape`, `font`, `width`, `parts`, `colors`, `fills`, `layers`, `nudge`, `tune` and `ground`. Leave any out and the seed decides. The comment above `render` in `src/core/render.js` describes each one.
+`render(design, options)` takes `form`, `style`, `palette`, `shape`, `font`, `width`, `parts`, `colors`, `fills`, `layers`, `nudge`, `tune` and `ground`. Leave any out and the seed decides. The comment above `render` in [src/core/render.js](src/core/render.js) explains each one.
 
-## Use it from the command line
+For pixel art, `render` with `style: 'pixel'` gives you the drawing before it becomes dots. [bin/coatery.js](bin/coatery.js) shows the last step in Node.
+
+### From the command line
 
 ```sh
 node bin/coatery.js --seed guilds --count 20 --form all --theme craft --png 512
-node bin/coatery.js --form seal --wax dripping
+node bin/coatery.js --form shield,banner --style pixel --png 512
 node bin/coatery.js --blazon "Gules, on a chevron argent three mullets sable"
 node bin/coatery.js --help
 ```
 
 Files go to `out/`, with an `index.json` that lists every name, motto and blazon.
 
-## How it works
+## What's in it
 
-1. `grammar.js` expands weighted rules into a small syntax tree: a coat is a field, perhaps an ordinary, charges and edges. It keeps the rule of tincture (no metal on metal, no colour on colour) unless you switch that off.
-2. `blazon.js` writes the tree as a blazon and reads a blazon back into the same tree.
-3. `field.js` and `geom.js` turn the tree into geometry for any outline, and find the largest size at which the charges fit.
-4. `ornament.js` grows the mantling, ribbons, plants, borders and wax. `styles.js` and `render.js` paint everything as SVG.
-5. The app renders each design again as a height map and a metal map. `mesh.js` traces a smooth outline and `models.js` builds the 3D model from them.
+|                 |                                                                                                                    |
+| --------------- | ------------------------------------------------------------------------------------------------------------------ |
+| Forms           | shield, full arms, banner, flag, badge, icon, wax seal, board piece                                                |
+| Outlines        | 16 shields, 7 banners, 6 flags, 9 badges, 5 icons, 3 seals, 6 board pieces                                         |
+| Fields          | plain, 6 furs, 12 divisions, 11 patterns, strewn with symbols                                                      |
+| Bands and edges | 16 bands, 6 edges, 12 line styles                                                                                  |
+| Symbols         | 152, all drawn in code, including fantasy classes, peoples and creatures                                           |
+| Styles          | 23, from painted metal to pen, pencil, engraving, stickers and stamps, plus pixel art                              |
+| Borders         | 13: eight plants, an illuminated frame, knotwork, corners, beads, rope                                             |
+| Wax             | round, dripping, poured, overflowing, splattered                                                                   |
+| Palettes, fonts | 9 palettes, 10 fonts, and you can add your own font                                                                |
+| 3D materials    | gilt, gold, silver, bronze, copper, steel, iron, stone, oak, ceramic, painted all over, partly, worn or not at all |
 
-6. `solid.js` does the heavy 3D work in a worker, and `viewer.js` keeps recent models ready, so going back to one is instant.
-7. `virtual.js` runs the long lists (Explore, Library, styles, symbols, layers). It keeps only the rows near the screen in the page.
+## Finding your way round the code
 
-To add a symbol, add one `def(...)` call in `src/core/charges.js`. It then appears in the grammar, the blazon reader and the app.
+Every file starts with a comment that says what it does.
 
-## Limits
+| Where                                            | What                                                            |
+| ------------------------------------------------ | --------------------------------------------------------------- |
+| `src/core/grammar.js`                            | the rules that grow a coat, including which colours may touch   |
+| `src/core/blazon.js`                             | writes a coat as formal heraldic text, and reads that text back |
+| `src/core/charges.js`, `beasts.js`, `fantasy.js` | the symbols                                                     |
+| `src/core/field.js`, `geom.js`                   | patterns, bands, and fitting symbols into any outline           |
+| `src/core/ornament.js`                           | mantling, crowns, ribbons, plants, borders and wax              |
+| `src/core/styles.js`, `render.js`                | paints it all as SVG                                            |
+| `src/core/pixel.js`                              | turns drawings into pixel art                                   |
+| `src/app`                                        | the website: panels, stage, Explore, Library                    |
+| `src/app/models.js`, `solid.js`, `voxel.js`      | the 3D models                                                   |
 
-- The blazon reader covers what the grammar can write, plus some common wording. It allows one ordinary and one group of charges per coat. Extra layers and painted areas are not part of the blazon.
-- The fill tool paints whole areas of the drawing. It is not a freehand brush.
-- On flags with a cut or pointed fly, charges that would not fit in the tip are left out.
-- The app embeds the chosen font when saving an SVG. The command line does not, so those files fall back to a system serif.
+## Good to know
+
+- The blazon reader understands everything the generator can write, plus some common wording. It handles one band and one group of symbols per coat.
+- The command line doesn't embed fonts in SVG files, so lettering falls back to a system serif there. The site does embed them.
+- The highest 3D quality settings can take a few seconds to build. The settings stay in your browser.
 - GLB files hold a still pose of flags and banners.
 
-## Test
+## License
 
-```sh
-npm test
-```
+[MIT](LICENSE). Use it, change it, sell what you make with it. If you share the code itself, keep the license file with it.
+
+The bundled fonts come from [Fontsource](https://fontsource.org) under the SIL Open Font License, and the 3D view uses [three.js](https://threejs.org), which is MIT too.

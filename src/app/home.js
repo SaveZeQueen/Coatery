@@ -2,32 +2,86 @@
 import { generate, render, CHARGES, STYLES, FORMS } from '../core/index.js';
 import { state, quality } from './state.js';
 import { $, h, icon, glyph, chargeName } from './ui.js';
-import { withFont } from './fonts.js';
-import { uri } from './raster.js';
-import { virtual, later } from './virtual.js';
+import { finish, uri } from './raster.js';
+import { plate, sizeFor } from './press.js';
+import { virtual } from './virtual.js';
 import { enter } from './motion.js';
 import { viewer } from './stage.js';
 import { FORM_NAMES } from './panels.js';
 
-const NAMES = ['Ravenmoor', 'Ashdown', 'Thornwick', 'Blackfen', 'Marrowmere', 'Wolfhollow', 'Greywater', 'Emberly', 'Stormhaven', 'Hartwell'];
-const SYMBOLS = 'lion dragon-head griffin wolf owl stag phoenix kraken unicorn raven crossed-swords greataxe bow shield wizard-hat spellbook potion hood lute d20 rune-stone elf dwarf orc goblin tiefling dragonborn undead castle ship skull rose sunflower oak fleur-de-lis hourglass'.split(' ');
-let app, key = '', turn = 0, solid = 0, styles;
+const NAMES = [
+  'Ravenmoor',
+  'Ashdown',
+  'Thornwick',
+  'Blackfen',
+  'Marrowmere',
+  'Wolfhollow',
+  'Greywater',
+  'Emberly',
+  'Stormhaven',
+  'Hartwell',
+];
+const SYMBOLS =
+  'lion dragon-head griffin wolf owl stag phoenix kraken unicorn raven crossed-swords greataxe bow shield wizard-hat spellbook potion hood lute d20 rune-stone elf dwarf orc goblin tiefling dragonborn undead castle ship skull rose sunflower oak fleur-de-lis hourglass'.split(
+    ' ',
+  );
+let app;
+let key = '';
+let turn = 0;
+let solid = 0;
+let styles;
 
 /** Point the document at a name, dropping edits made to the last one. */
 function named(name, more = {}) {
-  Object.assign(state, { seed: name.trim().toLowerCase(), name: name.trim(), motto: '', blazon: '', fills: {}, layers: [], nudge: {}, parts: {}, ...more });
+  Object.assign(state, {
+    seed: name.trim().toLowerCase(),
+    name: name.trim(),
+    motto: '',
+    blazon: '',
+    fills: {},
+    layers: [],
+    nudge: {},
+    parts: {},
+    ...more,
+  });
   app.kept = null;
 }
+/** Start with a random name from the list, so the page is never empty. */
 export function first() {
   named(NAMES[Math.floor(Math.random() * NAMES.length)], { page: 'home', form: 'arms' });
 }
-const picture = async (d, look) => uri(await withFont(render(d, look)));
+/** A drawing as an image address. */
+const picture = async (d, look) => uri(await finish(render(d, look)));
 
+/** A small picture of the current arms. */
+const small = (img, look, wide) => {
+  const design = app.design();
+  plate(
+    img,
+    JSON.stringify([design.seed, design.name, design.motto, design.blazon, look]),
+    { design, look },
+    sizeFor(wide),
+    (r) => {
+      img.src = r.src;
+    },
+  );
+};
+
+/** Draw the front page for the current design. */
 export function home() {
-  const d = app.design(), look = { ...app.look('arms'), ground: '' }, now = JSON.stringify([d.seed, d.name, d.blazon, look]), input = $('hero-name');
+  const d = app.design();
+  const look = { ...app.look('arms'), ground: '' };
+  const now = JSON.stringify([d.seed, d.name, d.blazon, look]);
+  const input = $('hero-name');
   if (document.activeElement !== input) input.value = d.name;
-  if (viewer) { viewer.mount($('hero-solid'), false); $('gl').hidden = false; }
-  if (now === key) { if (viewer) cast(); return; }
+  if (viewer) {
+    viewer.mount($('hero-solid'), false);
+    $('gl').hidden = false;
+  }
+  if (now === key) {
+    if (viewer) cast();
+    return;
+  }
   key = now;
   const mine = ++turn;
   $('hero-blazon').textContent = d.blazon;
@@ -44,8 +98,23 @@ export function home() {
   const set = $('home-set');
   for (const form of FORMS.filter((f) => f !== 'arms')) {
     let b = set.querySelector(`[data-form=${form}]`);
-    if (!b) { b = h('button', { type: 'button', onclick: () => { state.form = form; app.go('create'); } }, h('img', { alt: '' }), h('span', {}, FORM_NAMES[form])); b.dataset.form = form; set.append(b); }
-    later(b, async () => { if (mine === turn) b.firstChild.src = await picture(app.design(), { ...app.look(form), ground: '' }); });
+    if (!b) {
+      b = h(
+        'button',
+        {
+          type: 'button',
+          onclick: () => {
+            state.form = form;
+            app.go('create');
+          },
+        },
+        h('img', { alt: '' }),
+        h('span', {}, FORM_NAMES[form]),
+      );
+      b.dataset.form = form;
+      set.append(b);
+    }
+    small(b.firstChild, { ...app.look(form), ground: '' }, 150);
   }
   styles.reset();
 }
@@ -53,32 +122,105 @@ export function home() {
 async function cast() {
   const mine = turn;
   viewer.tune({ ...quality, light: state.light || 'studio' });
-  try { if ((await viewer.show(app.design(), app.look('arms'), quality)) && mine === turn && state.page === 'home') $('hero-solid').classList.add('on'); } catch (e) { console.error(e); }
+  try {
+    if (
+      (await viewer.show(app.design(), app.look('arms'), quality)) &&
+      mine === turn &&
+      state.page === 'home'
+    )
+      $('hero-solid').classList.add('on');
+  } catch (e) {
+    console.error(e);
+  }
 }
+/** Receive the shared app object from main.js. */
 export function connect(a) {
   app = a;
   const input = $('hero-name');
   let wait;
-  input.oninput = () => { clearTimeout(wait); wait = setTimeout(() => { if (input.value.trim()) { named(input.value); app.save(); } }, 220); };
+  input.oninput = () => {
+    clearTimeout(wait);
+    wait = setTimeout(() => {
+      if (input.value.trim()) {
+        named(input.value);
+        app.save();
+      }
+    }, 220);
+  };
   $('hero-roll').append(icon('dice'));
-  $('hero-roll').onclick = () => { const left = NAMES.filter((n) => n !== state.name); named(left[Math.floor(Math.random() * left.length)]); app.save(); };
-  $('hero-form').onsubmit = (e) => { e.preventDefault(); clearTimeout(wait); if (input.value.trim() && input.value.trim() !== app.design().name) named(input.value); state.form = 'arms'; app.go('create'); };
+  $('hero-roll').onclick = () => {
+    const left = NAMES.filter((n) => n !== state.name);
+    named(left[Math.floor(Math.random() * left.length)]);
+    app.save();
+  };
+  $('hero-form').onsubmit = (e) => {
+    e.preventDefault();
+    clearTimeout(wait);
+    if (input.value.trim() && input.value.trim() !== app.design().name) named(input.value);
+    state.form = 'arms';
+    app.go('create');
+  };
   for (const b of document.querySelectorAll('[data-go]')) b.onclick = () => app.go(b.dataset.go);
-  const all = Object.entries(STYLES);
+  const all = Object.entries(STYLES).filter(([, s]) => s.group);
   styles = virtual($('home-styles'), {
-    scroller: $('home'), count: all.length, min: 132, gap: 10, row: (w) => w * 1.08 + 44,
+    scroller: $('home'),
+    count: all.length,
+    min: 132,
+    gap: 10,
+    row: (w) => w * 1.08 + 44,
     draw(i) {
-      const [id, s] = all[i], img = h('img', { alt: '' });
-      later(img, async () => { img.src = await picture(app.design(), { ...app.look('shield'), style: id, ground: 'auto' }); });
-      return h('button.tile', { type: 'button', onclick: () => { state.style = id; state.form = 'arms'; app.go('create'); } }, img, h('span', {}, s.name));
+      const [id, s] = all[i];
+      const img = h('img', { alt: '' });
+      small(img, { ...app.look('shield'), style: id, ground: 'auto' }, styles.cell);
+      return h(
+        'button.tile',
+        {
+          type: 'button',
+          onclick: () => {
+            state.style = id;
+            state.form = 'arms';
+            app.go('create');
+          },
+        },
+        img,
+        h('span', {}, s.name),
+      );
     },
   });
-  $('home-symbols').append(...SYMBOLS.filter((id) => CHARGES[id]).map((id) => h('button', { type: 'button', title: chargeName(id), 'aria-label': chargeName(id), onclick: () => {
-    const g = generate(`${state.seed}`, { ...app.rules(), charge: id, complexity: 2, marshal: 'simple' });
-    Object.assign(state, { blazon: g.blazon, fills: {}, layers: [], nudge: {}, name: app.design().name, motto: app.design().motto });
-    app.save();
-    $('home').scrollTo({ top: 0, behavior: 'smooth' });
-  } }, glyph(id))));
+  $('home-symbols').append(
+    ...SYMBOLS.filter((id) => CHARGES[id]).map((id) =>
+      h(
+        'button',
+        {
+          type: 'button',
+          title: chargeName(id),
+          'aria-label': chargeName(id),
+          onclick: () => {
+            const g = generate(`${state.seed}`, {
+              ...app.rules(),
+              charge: id,
+              complexity: 2,
+              marshal: 'simple',
+            });
+            Object.assign(state, {
+              blazon: g.blazon,
+              fills: {},
+              layers: [],
+              nudge: {},
+              name: app.design().name,
+              motto: app.design().motto,
+            });
+            app.save();
+            $('home').scrollTo({ top: 0, behavior: 'smooth' });
+          },
+        },
+        glyph(id),
+      ),
+    ),
+  );
   // The model only turns while it can be seen.
-  if (viewer) new IntersectionObserver(([e]) => { if (state.page === 'home') viewer.running = e.isIntersecting; }).observe($('hero-solid'));
+  if (viewer)
+    new IntersectionObserver(([e]) => {
+      if (state.page === 'home') viewer.running = e.isIntersecting;
+    }).observe($('hero-solid'));
 }
