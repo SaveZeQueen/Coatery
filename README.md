@@ -10,6 +10,8 @@ Coatery grows coats of arms from a heraldic grammar and draws them as SVG on the
 
 ![Wax seals, board pieces and plant borders](docs/pieces.png)
 
+**Try it: https://savezequeen.github.io/Coatery/**
+
 ## Run it
 
 You need Node 20.19 or newer.
