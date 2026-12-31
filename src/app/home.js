@@ -1,0 +1,84 @@
+// The front page: type a name, see its arms, carry on in the editor.
+import { generate, render, CHARGES, STYLES, FORMS } from '../core/index.js';
+import { state, quality } from './state.js';
+import { $, h, icon, glyph, chargeName } from './ui.js';
+import { withFont } from './fonts.js';
+import { uri } from './raster.js';
+import { virtual, later } from './virtual.js';
+import { enter } from './motion.js';
+import { viewer } from './stage.js';
+import { FORM_NAMES } from './panels.js';
+
+const NAMES = ['Ravenmoor', 'Ashdown', 'Thornwick', 'Blackfen', 'Marrowmere', 'Wolfhollow', 'Greywater', 'Emberly', 'Stormhaven', 'Hartwell'];
+const SYMBOLS = 'lion dragon-head griffin wolf owl stag phoenix kraken unicorn raven crossed-swords greataxe bow shield wizard-hat spellbook potion hood lute d20 rune-stone elf dwarf orc goblin tiefling dragonborn undead castle ship skull rose sunflower oak fleur-de-lis hourglass'.split(' ');
+let app, key = '', turn = 0, solid = 0, styles;
+
+/** Point the document at a name, dropping edits made to the last one. */
+function named(name, more = {}) {
+  Object.assign(state, { seed: name.trim().toLowerCase(), name: name.trim(), motto: '', blazon: '', fills: {}, layers: [], nudge: {}, parts: {}, ...more });
+  app.kept = null;
+}
+export function first() {
+  named(NAMES[Math.floor(Math.random() * NAMES.length)], { page: 'home', form: 'arms' });
+}
+const picture = async (d, look) => uri(await withFont(render(d, look)));
+
+export function home() {
+  const d = app.design(), look = { ...app.look('arms'), ground: '' }, now = JSON.stringify([d.seed, d.name, d.blazon, look]), input = $('hero-name');
+  if (document.activeElement !== input) input.value = d.name;
+  if (viewer) { viewer.mount($('hero-solid'), false); $('gl').hidden = false; }
+  if (now === key) { if (viewer) cast(); return; }
+  key = now;
+  const mine = ++turn;
+  $('hero-blazon').textContent = d.blazon;
+  $('hero-solid').classList.remove('on');
+  picture(d, look).then(async (src) => {
+    const img = h('img', { alt: `The arms of ${d.name}: ${d.blazon}`, src });
+    await img.decode().catch(() => {});
+    if (mine !== turn) return;
+    $('hero-flat').replaceChildren(img);
+    enter(img, { y: 0, scale: 0.97, ms: 320 });
+  });
+  clearTimeout(solid);
+  if (viewer) solid = setTimeout(cast, 450);
+  const set = $('home-set');
+  for (const form of FORMS.filter((f) => f !== 'arms')) {
+    let b = set.querySelector(`[data-form=${form}]`);
+    if (!b) { b = h('button', { type: 'button', onclick: () => { state.form = form; app.go('create'); } }, h('img', { alt: '' }), h('span', {}, FORM_NAMES[form])); b.dataset.form = form; set.append(b); }
+    later(b, async () => { if (mine === turn) b.firstChild.src = await picture(app.design(), { ...app.look(form), ground: '' }); });
+  }
+  styles.reset();
+}
+/** Build the hero in 3D, then fade it in over the drawing. */
+async function cast() {
+  const mine = turn;
+  viewer.tune({ ...quality, light: state.light || 'studio' });
+  try { if ((await viewer.show(app.design(), app.look('arms'), quality)) && mine === turn && state.page === 'home') $('hero-solid').classList.add('on'); } catch (e) { console.error(e); }
+}
+export function connect(a) {
+  app = a;
+  const input = $('hero-name');
+  let wait;
+  input.oninput = () => { clearTimeout(wait); wait = setTimeout(() => { if (input.value.trim()) { named(input.value); app.save(); } }, 220); };
+  $('hero-roll').append(icon('dice'));
+  $('hero-roll').onclick = () => { const left = NAMES.filter((n) => n !== state.name); named(left[Math.floor(Math.random() * left.length)]); app.save(); };
+  $('hero-form').onsubmit = (e) => { e.preventDefault(); clearTimeout(wait); if (input.value.trim() && input.value.trim() !== app.design().name) named(input.value); state.form = 'arms'; app.go('create'); };
+  for (const b of document.querySelectorAll('[data-go]')) b.onclick = () => app.go(b.dataset.go);
+  const all = Object.entries(STYLES);
+  styles = virtual($('home-styles'), {
+    scroller: $('home'), count: all.length, min: 132, gap: 10, row: (w) => w * 1.08 + 44,
+    draw(i) {
+      const [id, s] = all[i], img = h('img', { alt: '' });
+      later(img, async () => { img.src = await picture(app.design(), { ...app.look('shield'), style: id, ground: 'auto' }); });
+      return h('button.tile', { type: 'button', onclick: () => { state.style = id; state.form = 'arms'; app.go('create'); } }, img, h('span', {}, s.name));
+    },
+  });
+  $('home-symbols').append(...SYMBOLS.filter((id) => CHARGES[id]).map((id) => h('button', { type: 'button', title: chargeName(id), 'aria-label': chargeName(id), onclick: () => {
+    const g = generate(`${state.seed}`, { ...app.rules(), charge: id, complexity: 2, marshal: 'simple' });
+    Object.assign(state, { blazon: g.blazon, fills: {}, layers: [], nudge: {}, name: app.design().name, motto: app.design().motto });
+    app.save();
+    $('home').scrollTo({ top: 0, behavior: 'smooth' });
+  } }, glyph(id))));
+  // The model only turns while it can be seen.
+  if (viewer) new IntersectionObserver(([e]) => { if (state.page === 'home') viewer.running = e.isIntersecting; }).observe($('hero-solid'));
+}

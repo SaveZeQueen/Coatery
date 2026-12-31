@@ -3,18 +3,26 @@ import { withFont } from './fonts.js';
 
 export const uri = (svg) => `data:image/svg+xml;charset=utf-8,${encodeURIComponent(svg)}`;
 
-export async function raster(svg, longSide, { background } = {}) {
-  const [, , w, h] = svg.match(/viewBox="([^"]+)"/)[1].split(' ').map(Number), k = longSide / Math.max(w, h);
-  const img = new Image();
-  const W = Math.round(w * k), H = Math.round(h * k);
+async function picture(svg, longSide) {
+  const [, , w, h] = svg.match(/viewBox="([^"]+)"/)[1].split(' ').map(Number), k = longSide / Math.max(w, h), W = Math.round(w * k), H = Math.round(h * k), img = new Image();
   img.src = uri((await withFont(svg)).replace('<svg ', `<svg width="${W}" height="${H}" `));
   await img.decode();
-  const c = document.createElement('canvas');
-  c.width = W; c.height = H;
-  const g = c.getContext('2d', { willReadFrequently: true });
-  if (background) { g.fillStyle = background; g.fillRect(0, 0, W, H); }
-  g.drawImage(img, 0, 0, W, H);
-  return Object.assign(c, { unitW: w, unitH: h });
+  return { img, W, H, unit: [w, h] };
+}
+/** An SVG as a canvas, for saving as a file. */
+export async function raster(svg, longSide) {
+  const { img, W, H } = await picture(svg, longSide), c = Object.assign(document.createElement('canvas'), { width: W, height: H });
+  c.getContext('2d').drawImage(img, 0, 0, W, H);
+  return c;
+}
+/**
+ * An SVG as an ImageBitmap. The canvas is left on the GPU: textured styles use
+ * large filters, which take over half a second to draw on the main thread.
+ */
+export async function shot(svg, longSide, asTexture = false) {
+  const { img, W, H, unit } = await picture(svg, longSide), c = new OffscreenCanvas(W, H);
+  c.getContext('2d').drawImage(img, 0, 0, W, H);
+  return { image: asTexture ? await createImageBitmap(c, { premultiplyAlpha: 'none', colorSpaceConversion: 'none' }) : c.transferToImageBitmap(), unit };
 }
 export function download(data, name) {
   const a = document.createElement('a');

@@ -1,3 +1,5 @@
+<img src="public/logo.svg" alt="" width="72">
+
 # Coatery
 
 Coatery grows coats of arms from a heraldic grammar and draws them as SVG on the fly. One seed gives you a matching set: shield, full arms, banner, flag, faction badge, icon, wax seal and board piece. Edit any part by hand, view it in 3D, and keep the ones you like in a library.
@@ -17,7 +19,7 @@ npm install
 npm run dev
 ```
 
-Open the address it prints.
+Open the address it prints. The front page grows arms from any name you type, and leads into the editor. The sun and moon button switches between the dark theme (the default) and the light one.
 
 ### Create
 
@@ -33,7 +35,7 @@ On the drawing, **Select** (V) picks a part to recolour or move by dragging or w
 
 ### Explore and Library
 
-**Explore** shows many coats at once. **Save to library** (Ctrl+S) keeps a coat in this browser. Clearing the browser's site data removes the library, so use **Save a backup** to keep a copy or move it to another computer.
+**Explore** is an endless page of new coats. **Save to library** (Ctrl+S) keeps a coat in this browser. Clearing the browser's site data removes the library, so use **Save a backup** to keep a copy or move it to another computer.
 
 ### Export
 
@@ -104,6 +106,9 @@ Files go to `out/`, with an `index.json` that lists every name, motto and blazon
 3. `field.js` and `geom.js` turn the tree into geometry for any outline, and find the largest size at which the charges fit.
 4. `ornament.js` grows the mantling, ribbons, plants, borders and wax. `styles.js` and `render.js` paint everything as SVG.
 5. The app renders each design again as a height map and a metal map. `mesh.js` traces a smooth outline and `models.js` builds the 3D model from them.
+
+6. `solid.js` does the heavy 3D work in a worker, and `viewer.js` keeps recent models ready, so going back to one is instant.
+7. `virtual.js` runs the long lists (Explore, Library, styles, symbols, layers). It keeps only the rows near the screen in the page.
 
 To add a symbol, add one `def(...)` call in `src/core/charges.js`. It then appears in the grammar, the blazon reader and the app.
 

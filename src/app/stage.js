@@ -5,10 +5,11 @@ import { $, h, icon, iconButton, segment, colour, toast } from './ui.js';
 import { fontsIn } from './fonts.js';
 import { Viewer } from './viewer.js';
 import { labelOf } from './labels.js';
+import { enter } from './motion.js';
 
 export const viewer = (() => { try { return new Viewer($('gl')); } catch { return null; } })();
 export const tool = { mode: 'select', paint: '#b8202c', recent: [], picked: null, zoom: 1 };
-let app;
+let app, shown;
 
 const movable = (key) => { const m = /^((?:p\d\.|over\.)?(?:charges|on|semy|edge\.\d\.on))\.\d+(\.a)?$/.exec(key ?? ''); return m ? m[1] : /^layer\./.test(key ?? '') ? 'layer' : null; };
 const layerOf = (key) => state.layers.find((l) => `layer.${l.id}` === key?.split('.').slice(0, 2).join('.'));
@@ -22,6 +23,10 @@ export function paintFlat() {
   e.setAttribute('width', Math.max(40, w * k)); e.setAttribute('height', Math.max(40, hh * k));
   if (tool.picked && !box.querySelector(`[data-k="${CSS.escape(tool.picked)}"]`) && !/^layer\./.test(tool.picked)) tool.picked = null;
   e.setAttribute('role', 'img'); e.setAttribute('aria-label', `${app.design().name}: ${app.design().blazon}`);
+  // A different form glides in; ordinary edits just appear.
+  const now = `${state.form}${app.design().seed}`;
+  if (shown && shown !== now) enter(box, { y: 0, scale: 0.97, ms: 260 });
+  shown = now;
   mark();
 }
 /** Outline whatever is selected. */

@@ -29,9 +29,12 @@ export class Viewer {
     key.shadow.bias = -0.0006; key.shadow.normalBias = 0.02; key.shadow.radius = 6;
     const fill = new THREE.DirectionalLight('#cfe0ff', 0.5);
     fill.position.set(4, -1, 3);
+    // Enough light from behind to read the back when it is turned round.
+    const rear = new THREE.DirectionalLight('#dfe6ff', 1.1);
+    rear.position.set(2.5, 2, -5);
     const backdrop = new THREE.Mesh(new THREE.PlaneGeometry(30, 30), new THREE.ShadowMaterial({ opacity: 0.3 }));
     backdrop.position.z = -0.95; backdrop.receiveShadow = true;
-    this.scene.add(key, fill, backdrop);
+    this.scene.add(key, fill, rear, backdrop);
     const c = (this.controls = new OrbitControls(this.camera, canvas));
     Object.assign(c, { enableDamping: true, enablePan: false, minDistance: 2.6, maxDistance: 13 });
     this.still = matchMedia('(prefers-reduced-motion: reduce)');
@@ -43,13 +46,17 @@ export class Viewer {
       if (!d) return;
       e.preventDefault();
       this.swing = false;
+      this.stir();
       const s = new THREE.Spherical().setFromVector3(this.camera.position);
       s.theta += d[0]; s.phi = Math.min(2.9, Math.max(0.2, s.phi + d[1]));
       this.camera.position.setFromSpherical(s);
     });
-    new ResizeObserver(() => this.resize()).observe(canvas.parentElement);
+    this.eye = new ResizeObserver(() => this.resize());
+    this.eye.observe(canvas.parentElement);
     this.resize();
-    this.job = 0;
+    this.born = 0;
+    this.shelf = new Map();
+    this.queue = Promise.resolve();
   }
   /** Apply the per-browser quality and light settings. */
   tune({ pixels = 2, shadow = 2048, light = 'studio' }) {
@@ -59,6 +66,17 @@ export class Viewer {
     this.scene.environmentIntensity = L.env;
     k.castShadow = shadow > 0;
     if (shadow && k.shadow.mapSize.x !== shadow) { k.shadow.mapSize.set(shadow, shadow); k.shadow.map?.dispose(); k.shadow.map = null; }
+    this.resize();
+  }
+  /** Move the canvas to another part of the page. `zoom` lets the wheel zoom. */
+  mount(box, zoom = true) {
+    this.controls.enableZoom = zoom;
+    this.canvas.style.touchAction = zoom ? 'none' : 'pan-y';
+    if (this.canvas.parentElement === box) return;
+    this.eye.disconnect();
+    box.prepend(this.canvas);
+    this.eye.observe(box);
+    this.recentre();
     this.resize();
   }
   resize() {
@@ -71,18 +89,59 @@ export class Viewer {
     this.camera.updateProjectionMatrix();
     this.draw();
   }
-  recentre() { this.camera.position.set(0, 0, 7); this.controls.target.set(0, 0, 0); this.swing = true; }
-  /** Swap in a new model. Later calls win if an earlier build is still running. */
+  recentre() { this.camera.position.set(0, 0, 7); this.controls.target.set(0, 0, 0); this.swing = true; this.stir(); }
+  /**
+   * Fetch a finished model from the shelf, or build it. Recent models stay on
+   * the shelf, so going back to one is instant. Builds run one at a time and
+   * those nobody waits for any more are skipped.
+   */
+  fetch(key, design, choice, quality) {
+    const had = this.shelf.get(key), stale = () => key !== this.wanted && key !== this.hoped;
+    if (had) { this.shelf.delete(key); this.shelf.set(key, had); return had; }
+    const job = this.queue.then(async () => {
+      const m = stale() ? null : await build(design, choice, quality, stale);
+      if (!m) return null;
+      await this.ready(m);
+      return m;
+    });
+    this.queue = job.catch(() => {});
+    this.shelf.set(key, job);
+    job.then((m) => { if (m) m.held = job; }, () => {});
+    const drop = () => { if (this.shelf.get(key) === job) this.shelf.delete(key); };
+    job.then((m) => (m ? this.trim((quality?.texture ?? 2048) > 2048 ? 3 : 9) : drop()), drop);
+    return job;
+  }
+  /** Compile shaders and send textures over a few frames, not all in one. */
+  async ready(m) {
+    const maps = new Set();
+    m.group.traverse((o) => { if (o.isMesh) for (const k of MAPS) if (o.material[k]) maps.add(o.material[k]); });
+    await this.renderer.compileAsync(m.group, this.camera, this.scene).catch(() => {});
+    for (const t of maps) { this.renderer.initTexture(t); await new Promise((ok) => setTimeout(ok)); }
+  }
+  trim(keep) {
+    for (const [key, job] of [...this.shelf].slice(0, Math.max(0, this.shelf.size - keep))) {
+      job.then((m) => { if (m && m !== this.model) dispose(m.group); }, () => {});
+      this.shelf.delete(key);
+    }
+  }
+  /** Build ahead of time, for a form the pointer is resting on. */
+  warm(design, choice, quality) { this.hoped = keyOf(design, choice, quality); return this.fetch(this.hoped, design, choice, { ...quality }).catch(() => null); }
+  /** Swap in a model. Later calls win if an earlier build is still running. */
   async show(design, choice, quality) {
-    const job = ++this.job, next = await build(design, choice, quality);
-    if (job !== this.job) { dispose(next.group); return false; }
-    // Compile shaders off the main thread, so the page never freezes.
-    await this.renderer.compileAsync(next.group, this.camera, this.scene).catch(() => {});
-    if (job !== this.job) { dispose(next.group); return false; }
-    if (this.model) { this.pivot.removeFromParent(); dispose(this.model.group); }
-    this.model = next;
-    this.pivot = new THREE.Group().add(next.group);
-    this.scene.add(this.pivot);
+    const key = (this.wanted = keyOf(design, choice, quality));
+    // A build skipped earlier can finish empty just as it is wanted again.
+    const next = (await this.fetch(key, design, choice, { ...quality })) ?? (key === this.wanted && (await this.fetch(key, design, choice, { ...quality })));
+    if (key !== this.wanted || !next) return false;
+    if (next !== this.model) {
+      const old = this.model, was = this.pivot;
+      was?.removeFromParent();
+      if (old && ![...this.shelf.values()].includes(old.held)) dispose(old.group);
+      this.model = next;
+      this.pivot = new THREE.Group().add(next.group);
+      this.scene.add(this.pivot);
+      this.born = performance.now();
+    }
+    this.stir();
     this.pose(performance.now() / 1000);
     this.draw();
     return true;
@@ -92,11 +151,24 @@ export class Viewer {
     const still = this.still.matches;
     if (!still) this.model.update?.(t);
     const goal = still || !this.swing ? (this.swing ? -0.3 : this.pivot.rotation.y) : 0.42 * Math.sin(t * 0.5);
+    // A new model settles into place instead of popping in.
+    const a = still ? 1 : Math.min(1, (performance.now() - this.born) / 420), ease = 1 - (1 - a) ** 3;
     this.pivot.rotation.y = goal;
+    this.pivot.scale.setScalar(0.94 + 0.06 * ease);
+    return a < 1;
   }
   draw() { this.renderer.render(this.scene, this.camera); }
+  /** Something changed: draw for a little while even if nothing moves. */
+  stir() { this.awake = performance.now() + 700; }
   set running(on) {
-    this.renderer.setAnimationLoop(on ? () => { this.controls.update(); this.pose(performance.now() / 1000); this.draw(); } : null);
+    if (on === this.on) return;
+    this.on = on;
+    this.stir();
+    this.renderer.setAnimationLoop(on ? () => {
+      const moved = this.controls.update(), entering = this.pose(performance.now() / 1000);
+      // Nothing to redraw when the model stands still.
+      if (moved || entering || (!this.still.matches && (this.swing || this.model?.update)) || performance.now() < this.awake) this.draw();
+    } : null);
   }
   /** The current view as a PNG blob. */
   photo() { this.draw(); return new Promise((ok, no) => this.canvas.toBlob((b) => (b ? ok(b) : no(new Error('No picture'))))); }
@@ -107,11 +179,13 @@ export class Viewer {
     return new Blob([buf], { type: 'model/gltf-binary' });
   }
 }
+const keyOf = (d, choice, quality) => JSON.stringify([d.seed, d.name, d.motto, d.blazon, choice, quality]);
+const MAPS = ['map', 'bumpMap', 'metalnessMap', 'roughnessMap', 'emissiveMap'];
 function dispose(root) {
   root.traverse((o) => {
     if (!o.isMesh) return;
     o.geometry.dispose();
-    for (const k of ['map', 'bumpMap', 'metalnessMap', 'roughnessMap', 'emissiveMap']) o.material[k]?.dispose();
+    for (const k of MAPS) { const t = o.material[k]; if (t && !t.userData.shared) { t.dispose(); if (t.image instanceof ImageBitmap) t.image.close(); } }
     o.material.dispose();
   });
 }

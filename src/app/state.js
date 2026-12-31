@@ -24,7 +24,7 @@ export function sane(raw) {
     if (Array.isArray(d)) { if (Array.isArray(v)) out[k] = v.filter((x) => x && typeof x === 'object').slice(0, 60); } else if (typeof d === 'object') { if (typeof v === 'object' && !Array.isArray(v)) out[k] = { ...v }; } else out[k] = String(v).slice(0, 2000);
   }
   if (!FORMS.includes(out.form)) out.form = 'shield';
-  if (!['create', 'explore', 'library'].includes(out.page)) out.page = 'create';
+  if (!['home', 'create', 'explore', 'library'].includes(out.page)) out.page = 'create';
   if (out.view !== '3d') out.view = '2d';
   out.seed ||= newSeed();
   return out;

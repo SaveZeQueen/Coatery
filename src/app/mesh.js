@@ -72,3 +72,49 @@ export function toRim({ pts, loops }, max) {
   });
   return out;
 }
+
+// ---- Shells ----
+// Every shell is { pos, uv, idx, nor }, ready to hand to the GPU. Triangles run
+// anticlockwise seen from outside; get that wrong and the side vanishes.
+
+const shell = (pos, uv, idx) => ({ pos: Float32Array.from(pos), uv: uv && Float32Array.from(uv), idx: Uint32Array.from(idx), nor: normals(pos, idx) });
+/** Smooth normals, weighted by triangle area. */
+function normals(pos, idx) {
+  const n = new Float32Array(pos.length);
+  for (let i = 0; i < idx.length; i += 3) {
+    const a = idx[i] * 3, b = idx[i + 1] * 3, c = idx[i + 2] * 3;
+    const ux = pos[b] - pos[a], uy = pos[b + 1] - pos[a + 1], uz = pos[b + 2] - pos[a + 2], vx = pos[c] - pos[a], vy = pos[c + 1] - pos[a + 1], vz = pos[c + 2] - pos[a + 2];
+    const x = uy * vz - uz * vy, y = uz * vx - ux * vz, z = ux * vy - uy * vx;
+    for (const k of [a, b, c]) { n[k] += x; n[k + 1] += y; n[k + 2] += z; }
+  }
+  for (let i = 0; i < n.length; i += 3) { const l = Math.hypot(n[i], n[i + 1], n[i + 2]) || 1; n[i] /= l; n[i + 1] /= l; n[i + 2] /= l; }
+  return n;
+}
+/** The face (or the back) of a plate. `at` holds x, y and `z` the heights. */
+export function surface({ at, uv, tris }, z, back) {
+  const pos = new Float32Array(at.length * 3), tex = new Float32Array(at.length * 2), idx = new Uint32Array(tris.length);
+  at.forEach(([x, y], i) => { pos[i * 3] = x; pos[i * 3 + 1] = y; pos[i * 3 + 2] = z[i]; tex[i * 2] = uv[i][0]; tex[i * 2 + 1] = uv[i][1]; });
+  for (let i = 0; i < tris.length; i += 3) { idx[i] = tris[i]; idx[i + 1] = tris[i + (back ? 1 : 2)]; idx[i + 2] = tris[i + (back ? 2 : 1)]; }
+  return shell(pos, tex, idx);
+}
+/** The sides, joining face and back along every outline. */
+export function wall({ at, uv, loops }, z, zb) {
+  const pos = [], tex = [], idx = [];
+  for (const loop of loops) {
+    const base = pos.length / 3, n = loop.length;
+    for (const i of loop) { pos.push(at[i][0], at[i][1], z[i], at[i][0], at[i][1], zb[i]); tex.push(...uv[i], ...uv[i]); }
+    for (let i = 0; i < n; i++) { const a = base + i * 2, b = base + ((i + 1) % n) * 2; idx.push(a, b, a + 1, b, b + 1, a + 1); }
+  }
+  return shell(pos, tex, idx);
+}
+/** A round moulding of radius `r` swept along points [x, y, z]. */
+export function moulding(P, r) {
+  const n = P.length, K = 10, pos = [], idx = [], unit = (x, y) => { const l = Math.hypot(x, y) || 1; return [x / l, y / l]; };
+  P.forEach((p, i) => {
+    const a = P[(i + n - 1) % n], b = P[(i + 1) % n], d0 = unit(p[0] - a[0], p[1] - a[1]), d1 = unit(b[0] - p[0], b[1] - p[1]), t = unit(d0[0] + d1[0], d0[1] + d1[1]);
+    const miter = Math.min(1.7, 1 / Math.max(0.5, t[0] * d1[0] + t[1] * d1[1]));
+    for (let k = 0; k < K; k++) { const q = (k / K) * Math.PI * 2; pos.push(p[0] - t[1] * Math.cos(q) * r * miter, p[1] + t[0] * Math.cos(q) * r * miter, p[2] + Math.sin(q) * r); }
+  });
+  for (let i = 0; i < n; i++) for (let k = 0; k < K; k++) { const j = (i + 1) % n, l = (k + 1) % K, a = i * K + k, b = i * K + l, c = j * K + k, d = j * K + l; idx.push(a, b, c, b, d, c); }
+  return shell(pos, null, idx);
+}

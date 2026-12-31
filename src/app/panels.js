@@ -10,6 +10,7 @@ import { useFont, addFont, dropFont, withFont } from './fonts.js';
 import { fonts } from './library.js';
 import { uri } from './raster.js';
 import { labelOf } from './labels.js';
+import { virtual, later } from './virtual.js';
 import { tool, setTool, pour, pick } from './stage.js';
 
 const named = (o) => Object.entries(o).map(([k, v]) => [k, cap(v.name ?? k)]);
@@ -118,26 +119,28 @@ function rules() {
 
 // ---- Style ----
 const thumbs = new Map();
-let queue = 0;
-async function fillThumbs(list) {
-  const mine = ++queue;
-  for (const [img, key, make] of list) {
-    if (thumbs.has(key)) { img.src = thumbs.get(key); continue; }
-    await new Promise((ok) => setTimeout(ok));
-    if (mine !== queue) return;
+/** A small picture, drawn when it is first scrolled into view and then kept. */
+function thumb(key, make) {
+  const img = h('img', { alt: '', width: 72, height: 72 });
+  if (thumbs.has(key)) img.src = thumbs.get(key);
+  else later(img, async () => {
     const src = uri(await withFont(make()));
-    if (thumbs.size > 400) thumbs.clear();
+    if (thumbs.size > 400) thumbs.delete(thumbs.keys().next().value);
     thumbs.set(key, src);
     img.src = src;
-  }
+  });
+  return img;
 }
 function style() {
-  const d = app.design(), look = app.look('icon'), base = JSON.stringify([d.blazon, d.seed, state.palette, state.colors]), jobs = [], auto = pickLook(d, look).style;
-  const tile = (id, name) => { const img = h('img', { alt: '', width: 72, height: 72 }); jobs.push([img, `${id}${base}`, () => render(d, { ...look, shape: 'ward', style: id || auto, ground: 'auto', width: 96, layers: [], fills: {}, nudge: {}, tune: {} })]); return h('button', { type: 'button', id: `st-${id}`, 'aria-pressed': String(state.style === id), onclick: () => set({ style: id }) }, img, h('span', {}, name)); };
+  const d = app.design(), look = app.look('icon'), base = JSON.stringify([d.blazon, d.seed, state.palette, state.colors]), auto = pickLook(d, look).style;
+  const tile = (id, name) => h('button', { type: 'button', id: `st-${id}`, 'aria-pressed': String(state.style === id), onclick: () => set({ style: id }) }, thumb(`${id}${base}`, () => render(d, { ...look, shape: 'ward', style: id || auto, ground: 'auto', width: 96, layers: [], fills: {}, nudge: {}, tune: {} })), h('span', {}, name));
   const groups = [...new Set(Object.values(STYLES).map((s) => s.group))], wax = state.form === 'seal', live = (k) => (v) => { state.tune[k] = v; app.live(); }, done = (k) => (v) => { if (v === 1) delete state.tune[k]; app.save(); };
-  const out = [
+  const rows = ['Painted and metal', ...groups.filter((g) => g !== 'Painted and metal')].flatMap((g, i) => [{ head: g }, ...(i === 0 ? [['', `Auto: ${STYLES[auto].name}`]] : []), ...Object.entries(STYLES).filter(([, s]) => s.group === g).map(([id, s]) => [id, s.name])]);
+  const tiles = h('div.tiles');
+  virtual(tiles, { scroller: document.getElementById('panel'), count: rows.length, min: 96, gap: 6, row: 124, headRow: 34, lead: 70, head: (i) => rows[i]?.head, draw: (i) => (rows[i].head ? h('h3', {}, rows[i].head) : tile(...rows[i])) });
+  return [
     wax && h('p.hint', {}, 'Wax seals are always pressed in wax. The style applies to every other form.'),
-    ...['Painted and metal', ...groups.filter((g) => g !== 'Painted and metal')].map((g, i) => section(g, h('div.tiles', { role: 'group', 'aria-label': g }, i === 0 && tile('', `Auto: ${STYLES[auto].name}`), Object.entries(STYLES).filter(([, s]) => s.group === g).map(([id, s]) => tile(id, s.name))))),
+    h('section.block', {}, tiles),
     section('Strength',
       slider('line', 'Line weight', { min: 0, max: 3, step: 0.05, value: state.tune.line ?? 1, base: 1 }, live('line'), done('line')),
       slider('shade', 'Shading', { min: 0, max: 2, step: 0.05, value: state.tune.shade ?? 1, base: 1 }, live('shade'), done('shade')),
@@ -151,8 +154,6 @@ function style() {
     LAYOUTS[state.form] && section('Layout', select('layout', FORM_NAMES[state.form], named(Object.fromEntries(Object.entries(LAYOUTS[state.form]).map(([k, v]) => [k, { name: v }]))), state.layouts[state.form], (v) => { if (v) state.layouts[state.form] = v; else delete state.layouts[state.form]; app.save(); }, { any: 'Auto' })),
     section('Backing', segment('Backing', [['', 'None'], ['auto', 'To suit'], ['own', 'Colour']], state.ground === '' || state.ground === 'auto' ? state.ground : 'own', (v) => set({ ground: v === 'own' ? app.ground() : v })), state.ground[0] === '#' && h('div.row', {}, h('label', { htmlFor: 'f-ground' }, 'Backing colour'), colour('ground', 'Backing colour', state.ground, (v) => { state.ground = v; app.live(); }, () => app.save()))),
   ];
-  fillThumbs(jobs);
-  return out;
 }
 
 // ---- Colours ----
@@ -244,6 +245,7 @@ export function addLayer(l) {
 export function dropLayer(id) { state.layers = state.layers.filter((l) => l.id !== id); pick(null); app.save(); toast('Layer deleted', 'Undo', () => app.undo()); }
 function layers() {
   const pal = app.palette(), list = state.layers, cur = list.find((l) => l.id === layerKey());
+  const stack = (draw) => { const box = h('div.layers'); virtual(box, { scroller: document.getElementById('panel'), count: list.length, gap: 2, row: 46, lead: 70, draw: (k) => { const i = list.length - 1 - k; return draw(list[i], i); } }); return box; };
   const swap = (i, j) => { [list[i], list[j]] = [list[j], list[i]]; app.save(); };
   const live = (o, k) => (v) => { o[k] = v; app.live(); }, done = () => app.save();
   const move = (o, id, size) => [
@@ -253,10 +255,10 @@ function layers() {
   return [
     section('Added layers',
       h('div.btns', {}, h('button.wide', { type: 'button', id: 'add-symbol', onclick: async () => { const c = await pickSymbol({ title: 'Add a symbol' }); if (c) addLayer({ kind: 'charge', charge: c, t: 'or' }); } }, icon('plus'), 'Symbol'), h('button.wide', { type: 'button', id: 'add-text', onclick: () => addLayer({ kind: 'text', text: 'Anno 1326', t: 'or', y: 0.3, s: 0.3 }) }, icon('plus'), 'Text')),
-      list.length === 0 ? h('p.hint', {}, 'Add symbols or words anywhere on the shield. They follow it onto every form.') : h('ol.layers', {}, list.map((l, i) => [l, i]).reverse().map(([l, i]) => h('li', { 'aria-current': cur === l ? 'true' : null },
+      list.length === 0 ? h('p.hint', {}, 'Add symbols or words anywhere on the shield. They follow it onto every form.') : stack((l, i) => h('div.layer', { 'aria-current': cur === l ? 'true' : null },
         h('button.name', { type: 'button', id: `ly-${l.id}`, onclick: () => { pick(`layer.${l.id}.0`); app.panel(); } }, l.kind === 'text' ? icon('text') : glyph(l.charge), h('span', {}, l.kind === 'text' ? l.text : chargeName(l.charge))),
         iconButton('up', 'Bring forward', () => swap(i, i + 1), { disabled: i === list.length - 1, id: `lu-${l.id}` }), iconButton('down', 'Send back', () => swap(i, i - 1), { disabled: i === 0, id: `ld-${l.id}` }),
-        iconButton(l.hidden ? 'hidden' : 'eye', l.hidden ? 'Show' : 'Hide', () => { l.hidden = !l.hidden; app.save(); }, { id: `lh-${l.id}` }), iconButton('bin', 'Delete', () => dropLayer(l.id)))))),
+        iconButton(l.hidden ? 'hidden' : 'eye', l.hidden ? 'Show' : 'Hide', () => { l.hidden = !l.hidden; app.save(); }, { id: `lh-${l.id}` }), iconButton('bin', 'Delete', () => dropLayer(l.id))))),
     cur && section(cur.kind === 'text' ? 'This text' : 'This symbol',
       cur.kind === 'text' ? [field('ltext', 'Words', cur.text, (v) => { cur.text = v || cur.text; app.save(); }, { max: 120 }), select('lfont', 'Font', [...Object.entries(FONTS).map(([id, F]) => [id, F.name]), ...uploaded.map((f) => [f.family, f.family])], cur.font, (v) => { cur.font = v; app.save(); }, { any: 'Same as the rest' })] : symbolButton('lsym', 'Symbol', cur.charge, async () => { const c = await pickSymbol({ value: cur.charge }); if (c) { cur.charge = c; app.save(); } }),
       swatches('lt', 'Colour', SOLIDS, cur.t, pal, (t) => { cur.t = t; delete state.fills[`layer.${cur.id}.0`]; app.save(); }),

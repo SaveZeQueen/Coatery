@@ -1,5 +1,6 @@
 // Small DOM kit: elements, icons and the controls every panel shares.
 import { CHARGES, TINCTURES } from '../core/index.js';
+import { virtual } from './virtual.js';
 
 export const $ = (id) => document.getElementById(id);
 export const cap = (s) => s[0].toUpperCase() + s.slice(1);
@@ -15,7 +16,8 @@ const ICONS = {
   arms: 'M4 4h16v7c0 5-4 8-8 10-4-2-8-5-8-10zM12 4v17M4 11h16', style: 'M4 20c3 0 4-1 4-3a2 2 0 0 0-4 0zM9 15 19 4l2 2-10 11', colours: 'M12 3a9 9 0 1 0 0 18c2 0 2-2 1-3s0-3 2-3h2c3 0 4-2 4-4 0-5-4-8-9-8zM7.5 11h.01M11 7.5h.01M16 9h.01',
   dressing: 'M6 13V9a6 6 0 0 1 12 0v4l-3 7H9zM6 11h12M12 3v8', text: 'M5 7V5h14v2M12 5v14M9 19h6', layers: 'm12 3 9 5-9 5-9-5zM3 12.5l9 5 9-5M3 17l9 5 9-5', cube: 'm12 2.5 8.5 4.7v9.6L12 21.5l-8.500-4.700V7.200zM3.500 7.200 12 12l8.500-4.800M12 12v9.500',
   undo: 'M9 7 4 12l5 5M4 12h11a5 5 0 0 1 0 10h-2', redo: 'm15 7 5 5-5 5M20 12H9a5 5 0 0 0 0 10h2', heart: 'M12 20C5 15 3 11.500 3 8.500A4.500 4.500 0 0 1 12 7a4.500 4.500 0 0 1 9 1.500C21 11.500 19 15 12 20z', save: 'M12 3v12M7 10l5 5 5-5M4 20h16',
-  dice: 'M5 4h14a1 1 0 0 1 1 1v14a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V5a1 1 0 0 1 1-1zM8.500 8.500h.01M15.500 8.500h.01M12 12h.01M8.500 15.500h.01M15.500 15.500h.01', pointer: 'm5 3 14 8-6 2-2 6z', bucket: 'm11 3 8 8-8 8-8-8zM11 3 9 1M3 11h16M21 15c1.500 2 1.500 4 0 4s-1.500-2 0-4z', plus: 'M12 5v14M5 12h14', minus: 'M5 12h14', fit: 'M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5',
+  dice: 'M5 4h14a1 1 0 0 1 1 1v14a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V5a1 1 0 0 1 1-1zM7.6 8.3a.7.7 0 1 0 1.4 0a.7.7 0 1 0-1.4 0M11.3 12a.7.7 0 1 0 1.4 0a.7.7 0 1 0-1.4 0M15 15.7a.7.7 0 1 0 1.4 0a.7.7 0 1 0-1.4 0', pointer: 'm5 3 14 8-6 2-2 6z', bucket: 'm11 3 8 8-8 8-8-8zM11 3 9 1M3 11h16M21 15c1.500 2 1.500 4 0 4s-1.500-2 0-4z', plus: 'M12 5v14M5 12h14', minus: 'M5 12h14', fit: 'M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5',
+  sun: 'M12 8a4 4 0 1 0 0 8 4 4 0 0 0 0-8M12 2v3M12 19v3M2 12h3M19 12h3M5 5l2 2M17 17l2 2M5 19l2-2M17 7l2-2', moon: 'M20 14.500A8.500 8.500 0 1 1 9.500 4a7 7 0 0 0 10.500 10.500z',
   up: 'm6 15 6-6 6 6', down: 'm6 9 6 6 6-6', eye: 'M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12zM12 9a3 3 0 1 0 0 6 3 3 0 0 0 0-6', hidden: 'M3 3l18 18M10 5.300A9 9 0 0 1 12 5c6 0 10 7 10 7a17 17 0 0 1-3 3.700M6 7a17 17 0 0 0-4 5s4 7 10 7a9 9 0 0 0 4-1', copy: 'M9 9h11v11H9zM5 15H4V4h11v1', bin: 'M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13M10 11v5M14 11v5', close: 'M6 6l12 12M18 6 6 18', reset: 'M4 4v6h6M4.500 10A8 8 0 1 1 4 14', search: 'M10.500 4a6.500 6.500 0 1 0 0 13 6.500 6.500 0 0 0 0-13M15.500 15.500 21 21', edit: 'm4 20 1-4L16 5l3 3L8 19z', flip: 'M12 3v18M9 7l-6 10h6zM15 7l6 10h-6z', spin: 'M4 12a8 4 0 1 0 5-3.700M9 4v5h5',
 };
 export function icon(name) {
@@ -86,21 +88,27 @@ export function pickSymbol({ title = 'Choose a symbol', filter = () => true, non
   const tags = new Set(Object.values(CHARGES).filter(filter).flatMap((c) => c.tags)), groups = [['all', 'All'], ...[...tags].sort().map((t) => [t, GROUPS[t] ?? cap(t)])];
   return new Promise((ok) => {
     let group = 'all';
-    const find = h('input', { id: 'find', placeholder: 'Search, for example wolf or wizard', oninput: () => draw(), 'aria-label': 'Search symbols' }), grid = h('div.symbols'), chips = h('div.chips', { role: 'group', 'aria-label': 'Kind' }), count = h('p.hint', { role: 'status' });
+    const find = h('input', { id: 'find', placeholder: 'Search, for example wolf or wizard', oninput: () => draw(), 'aria-label': 'Search symbols' }), grid = h('div.symbols'), well = h('div.well-scroll', {}, grid), chips = h('div.chips', { role: 'group', 'aria-label': 'Kind' }), count = h('p.hint', { role: 'status' });
     find.setAttribute('type', 'search');
-    const d = h('dialog.sheet', { 'aria-label': title }, h('header', {}, h('h2', {}, title), iconButton('close', 'Close', () => done(null))), find, chips, count, grid, (none || auto) && h('footer', {}, none && h('button', { type: 'button', onclick: () => done('none') }, none), auto && h('button', { type: 'button', onclick: () => done('') }, auto)));
+    const d = h('dialog.sheet', { 'aria-label': title }, h('header', {}, h('h2', {}, title), iconButton('close', 'Close', () => done(null))), find, chips, count, well, (none || auto) && h('footer', {}, none && h('button', { type: 'button', onclick: () => done('none') }, none), auto && h('button', { type: 'button', onclick: () => done('') }, auto)));
     const done = (v) => { d.close(); d.remove(); ok(v); };
+    let list = [];
+    const V = virtual(grid, { scroller: well, count: 0, min: 104, gap: 6, row: 108, draw: (i) => { const c = list[i]; return h('button', { type: 'button', 'aria-pressed': String(c.id === value), onclick: () => done(c.id) }, glyph(c.id), h('span', {}, cap(c.one))); } });
     const draw = () => {
-      const q = find.value.trim().toLowerCase(), list = Object.values(CHARGES).filter((c) => filter(c) && (group === 'all' || c.tags.includes(group)) && (!q || [c.one, c.many, c.id, ...c.tags].some((s) => s.toLowerCase().includes(q)))).sort((a, b) => a.one.replace(/^(an?|the) /, '').localeCompare(b.one.replace(/^(an?|the) /, '')));
+      const q = find.value.trim().toLowerCase();
+      list = Object.values(CHARGES).filter((c) => filter(c) && (group === 'all' || c.tags.includes(group)) && (!q || [c.one, c.many, c.id, ...c.tags].some((s) => s.toLowerCase().includes(q)))).sort((a, b) => a.one.replace(/^(an?|the) /, '').localeCompare(b.one.replace(/^(an?|the) /, '')));
       chips.replaceChildren(...groups.map(([v, name]) => h('button', { type: 'button', 'aria-pressed': String(v === group), onclick: () => { group = v; draw(); } }, name)));
       count.textContent = list.length ? `${list.length} symbol${list.length === 1 ? '' : 's'}` : 'Nothing matches. Try a shorter word or another kind.';
-      grid.replaceChildren(...list.map((c) => h('button', { type: 'button', 'aria-pressed': String(c.id === value), onclick: () => done(c.id) }, glyph(c.id), h('span', {}, cap(c.one)))));
+      well.scrollTop = 0;
+      V.reset(list.length);
     };
     d.addEventListener('cancel', (e) => { e.preventDefault(); done(null); });
     d.addEventListener('click', (e) => { if (e.target === d) done(null); });
     document.body.append(d);
-    draw();
     d.showModal();
+    draw();
+    const at = list.findIndex((c) => c.id === value);
+    if (at > 0) V.reveal(at);
     find.focus();
   });
 }
