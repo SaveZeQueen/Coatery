@@ -47,7 +47,7 @@ const rules = (s = state) => ({
   ),
   complexity: +s.complexity || undefined,
   count: +s.count || undefined,
-  strict: s.strict === '1',
+  strict: { 0: false, 2: 'full' }[s.strict] ?? true,
   tinctures: s.tinctures ? s.tinctures.split(',').filter((t) => SOLIDS.includes(t)) : undefined,
 });
 /** Grow the design for a state: from its blazon if it has one, otherwise from its seed. */

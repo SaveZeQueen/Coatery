@@ -46,6 +46,11 @@ export const TERMS = {
     text: 'The colours of heraldry. Two are metals, Or (gold) and argent (silver). The rest are colours, such as gules (red) and azure (blue). To stay readable, metal goes on colour and colour goes on metal.',
     real: 'scrope',
   },
+  rule: {
+    name: 'Rule of tincture',
+    text: 'Gold and silver never lie on each other, and neither do two colours, so arms can be told apart from far away. Usual practice lets anything lie on a field that is part metal and part colour. Strict does not. Real arms break the rule now and then.',
+    real: 'scrope',
+  },
   fur: {
     name: 'Furs',
     text: 'Patterns that stand for costly animal skins. Ermine has black tails on white, and vair is made of blue and white bells.',

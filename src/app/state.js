@@ -53,12 +53,15 @@ export const GRAMMAR = [
   'tinctures',
 ];
 const VIEW = ['page', 'form', 'view'];
-/** Six random characters, leaving out ones that look alike. */
+/**
+ * Six random characters, leaving out ones that look alike. The "2-" in front
+ * lets the seed draw on the newer symbols.
+ */
 export const newSeed = () =>
-  Array.from(
+  `2-${Array.from(
     crypto.getRandomValues(new Uint8Array(6)),
     (b) => 'abcdefghjkmnpqrstuvwxyz23456789'[b % 31],
-  ).join('');
+  ).join('')}`;
 
 /** Keep only known keys with the expected type. */
 export function sane(raw) {

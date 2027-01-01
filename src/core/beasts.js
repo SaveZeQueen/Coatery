@@ -1,6 +1,7 @@
 // Rampant beasts, grown from one skeleton with different heads, coats and feet.
 import { limb, move } from './geom.js';
 import { PI, circle, S, mark, tufts, def, CHARGES } from './draw.js';
+import { drake, webbed, scales } from './creatures.js';
 
 /** A furred neck: the solid shape and the tufts that stand off it. */
 const ruff = (pts, o) => [limb(pts), ...tufts(pts, o)];
@@ -47,7 +48,7 @@ function beast({ head, foot, fore = foot, tail, shag = 1, bulk = 1, wing, neck =
     detail.push(mark([-10, -8, 0], [-8, -1, 1.7], [-3, 6, 0]), mark([-4, 0, 0], [0, 7, 1.7], [6, 13, 0]), mark([4, -10, 0], [8, 0, 1.6], [12, 9, 0]), mark([18, 27, 0], [15, 34, 1.6], [16, 39, 0]), mark([-1, 17, 0], [-6, 22, 1.6], [-8, 28, 0]), mark([10, 25, 0], [5, 26, 1.6], [0, 25, 0]));
   }
   detail.push(mark([12, 12, 0], [5, 15, 2.2], [1, 21, 0]), mark([-7, -7, 0], [-14, -8.5, 1.8], [-21, -11, 0]), mark([-6, 4, 0], [-13, 8, 1.8], [-20, 5, 0]));
-  if (wing) { parts.push(...WING.parts); detail.push(...WING.detail); }
+  if (wing) { const W = wing === true ? WING : wing; parts.push(...W.parts); detail.push(...W.detail); }
   const T = tail(); parts.push(...T.parts); detail.push(...(T.detail ?? []));
   if (neck) parts.push(limb([[0, -10, 24 * bulk], [-3, -24, 20 * neck], [-9, -35, 17 * neck]]));
   const H = head(); parts.push(...H.parts); detail.push(...(H.detail ?? [])); accent.push(...(H.accent ?? []));
@@ -120,6 +121,16 @@ B('unicorn', 'unicorn rampant', 'unicorns rampant', ['beast', 'fantasy', 'faith'
 B('pegasus', 'pegasus rampant', 'pegasi rampant', ['beast', 'fantasy', 'air'], { head: horse(false), foot: 'hoof', tail: flowing, shag: 0, bulk: 0.9, wing: true }, { weight: 0.7 });
 B('stag', 'stag springing', 'stags springing', ['beast', 'nature'], { head: horse(false, true), foot: 'hoof', tail: stub, shag: 0, bulk: 0.88 }, { weight: 0.9 });
 
+const lift = (ps, dx, dy, s, r = 0) => ps.map((p) => move(p, dx, dy, s, r));
+/** A dragon: a horned head on a long neck, skin wings and a barbed tail. */
+const DRAKE = () => ({
+  parts: [limb([[2, -6, 24], [1, -22, 18], [-6, -37, 14], [-12, -44, 12]]), ...lift(drake.parts, -2, -13, 0.84)],
+  detail: [...lift(drake.detail, -2, -13, 0.84), ...[[-9, -32], [-8, -24], [-9, -16], [-9, -8]].map(([x, y]) => mark([x - 1, y, 0], [x + 4, y + 2, 2.1], [x + 8, y, 0])), ...scales([[4, -28, 3], [5, -18, 3], [9, -10, 3], [7, 0, 3.2], [13, 8, 3.2]], 1.7, 0.3)],
+  accent: lift(drake.accent, -2, -13, 0.84),
+});
+const barbed = () => ({ parts: [limb([[16, 24, 11], [30, 30, 8.5], [40, 22, 7], [38, 9, 6], [44, 0, 5], [50, 2, 4]], 9), S([[47, 7, 1], [49, -2], [45, -9, 1], [55, -6], [64, 1, 1], [55, 8]])], detail: [mark([26, 26, 0], [34, 23, 2], [34, 12, 0])] });
+B('dragon', 'dragon rampant', 'dragons rampant', ['beast', 'fantasy', 'arcane', 'martial'], { head: DRAKE, foot: 'talon', tail: barbed, shag: 0, neck: 0, wing: { parts: lift(webbed.parts, 6, -6, 0.92, 0.12), detail: lift(webbed.detail, 6, -6, 0.92, 0.12) } }, { weight: 1.8, since: 2 });
+
 // ---- Walking lions ----
 /** A lion's face seen from the front, inside a ring of mane, centred on 0,0. */
 const FACE = {
@@ -176,5 +187,5 @@ for (const [id, tail, head] of [
   ['lion-passant-guardant', 'passant guardant', put(FACE, -31, -13, 0.86)],
 ]) {
   const [parts, o] = walking(head);
-  def(id, `lion ${tail}`, `lions ${tail}`, ['beast', 'martial'], parts, { ...o, weight: 0 });
+  def(id, `lion ${tail}`, `lions ${tail}`, ['beast', 'martial'], parts, { ...o, weight: 1, since: 2 });
 }

@@ -7,3 +7,5 @@ package-lock.json
 src/core/charges.js
 src/core/beasts.js
 src/core/fantasy.js
+src/core/creatures.js
+src/core/sundry.js

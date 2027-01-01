@@ -28,6 +28,8 @@ import {
   WAX,
   BORDERS,
   tincturesOf,
+  clashes,
+  mend,
   fontOf,
   pickLook,
   pickParts,
@@ -49,6 +51,7 @@ import {
   field,
   check,
   segment,
+  plainly,
   colour,
   dye,
   dyes,
@@ -243,6 +246,69 @@ function groupBox(id, title, key, g, bgs, apply, { counts = 12, cc = false, arra
     h('button.link', { type: 'button', onclick: () => apply(null) }, 'Remove these symbols'),
   );
 }
+/** How closely new arms keep to the rule of tincture: [value, name, what it does]. */
+export const STRICTNESS = [
+  ['0', 'Off', 'Any colour may lie on any other.'],
+  ['1', 'Usual', 'Metal on colour, colour on metal. A field that is part of each counts as neutral.'],
+  ['2', 'Strict', 'As usual, and nothing may lie even partly on its own kind.'],
+];
+/** The rule of tincture: how closely to keep to it, and how these arms do. */
+function lawfulness(coat) {
+  const found = clashes(coat, true);
+  const broken = clashes(coat).length > 0;
+  const name = ({ part, t, on }) => {
+    const what = {
+      field: 'the scattered symbols',
+      ordinary: 'the band',
+      charges: 'the main symbol',
+      edge: 'the edge',
+      on: 'the symbol on the band or edge',
+    }[part];
+    return `${what} is ${plainly(t)} and lies ${broken ? '' : 'partly '}on ${plainly(on)}`.replace(
+      'symbols is',
+      'symbols are',
+    );
+  };
+  const worst = (broken ? clashes(coat) : found)[0];
+  return section(
+    ['Heraldry rules', 'rule'],
+    segment(
+      'Heraldry rules',
+      STRICTNESS.map(([v, n]) => [v, n]),
+      state.strict,
+      (v) => set({ strict: v }),
+      '.even',
+    ),
+    h('p.hint', {}, STRICTNESS.find(([v]) => v === state.strict)?.[2]),
+    h(
+      `p.verdict${worst ? (broken ? '.bad' : '.part') : ''}`,
+      { role: 'status' },
+      icon(worst ? 'info' : 'check'),
+      h(
+        'span',
+        {},
+        !worst
+          ? 'These arms keep the rule throughout.'
+          : `${broken ? 'These arms break the rule' : 'Fine by usual practice, but not strictly'}: ${name(worst)}.`,
+      ),
+    ),
+    worst &&
+      h(
+        'button.wide',
+        {
+          type: 'button',
+          id: 'fix-rule',
+          onclick: () =>
+            edit((_, c) => {
+              for (const one of c.type === 'simple' ? [c] : [...c.parts, c.over].filter(Boolean))
+                Object.assign(one, mend(one));
+            }),
+        },
+        icon('bucket'),
+        'Fix the colours',
+      ),
+  );
+}
 /** The Arms panel. */
 function arms() {
   const design = app.design();
@@ -313,6 +379,7 @@ function arms() {
           },
         ),
       ),
+    lawfulness(coat),
     section(
       ['Field', 'field'],
       select(
@@ -779,9 +846,6 @@ function rules() {
       app.palette(),
       'rule-',
     ).flatMap(([, , fields]) => fields),
-    check('strict', 'Keep the rule of tincture (light on dark, dark on light)', state.strict === '1', (on) =>
-      set({ strict: on ? '1' : '0' }),
-    ),
     field('seed', 'Seed', state.seed, (v) => set({ seed: v || newSeed(), blazon: '', name: '', motto: '' }), {
       max: 80,
       hint: 'The same seed and rules always grow the same arms.',
@@ -1502,7 +1566,7 @@ function text() {
 export const layerKey = () => (/^layer\.([^.]+)/.exec(tool.picked ?? '') ?? [])[1];
 /** Add an extra symbol or line of text, and select it. */
 export function addLayer(l) {
-  const id = newSeed().slice(0, 5);
+  const id = newSeed().slice(2, 7);
   state.layers.push({ id, x: 0, y: 0, s: 0.4, r: 0, ...l });
   tool.picked = `layer.${id}.0`;
   if (tool.mode !== 'select') tool.mode = 'select';

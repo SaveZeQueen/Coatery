@@ -10,6 +10,8 @@ Type a name or roll a seed and you get a full set: shield, full arms, banner, fl
 
 ![Full arms in different drawing styles](docs/roll.png)
 
+![Dragons, eagles, peacocks and other creatures on full arms](docs/creatures.png)
+
 ![One coat in all eight forms](docs/forms.png)
 
 ![Pixel art shields, banners and wax seals](docs/pixel.png)
@@ -81,7 +83,11 @@ const mine = generate('any-seed', { blazon: 'Azure, a bend Or between two mullet
 
 The same seed and options always give the same result, so your world only has to remember the seed.
 
-`generate(seed, options)` takes `complexity` (1 to 5), `field`, `ordinary`, `line`, `charge`, `count`, `theme`, `edge`, `marshal` (`simple`, `quarterly`, `impaled`), `tinctures` (a list), `strict`, `blazon`, `name` and `motto`.
+`generate(seed, options)` takes `complexity` (1 to 5), `field`, `ordinary`, `line`, `charge`, `count`, `theme`, `edge`, `marshal` (`simple`, `quarterly`, `impaled`), `tinctures` (a list), `strict`, `edition`, `blazon`, `name` and `motto`.
+
+`strict` is the rule of tincture: no metal on metal, no colour on colour. It is on by default, in the way heralds usually apply it. `'full'` also keeps symbols off fields that are partly of their own kind, and `false` turns the rule off.
+
+A seed that starts with `2-` can draw on every symbol. Any other seed uses the first set only, so arms you grew before the newer symbols arrived stay the same. Set `edition` to 1 or 2 to choose for yourself.
 
 `render(design, options)` takes `form`, `style`, `palette`, `shape`, `font`, `width`, `parts`, `colors`, `fills`, `layers`, `nudge`, `tune` and `ground`. Leave any out and the seed decides. The comment above `render` in [src/core/render.js](src/core/render.js) explains each one.
 
@@ -106,7 +112,7 @@ Files go to `out/`, with an `index.json` that lists every name, motto and blazon
 | Outlines        | 16 shields, 7 banners, 6 flags, 9 badges, 5 icons, 3 seals, 6 board pieces                                         |
 | Fields          | plain, 6 furs, 12 divisions, 11 patterns, strewn with symbols                                                      |
 | Bands and edges | 16 bands, 6 edges, 12 line styles                                                                                  |
-| Symbols         | 154, all drawn in code, including fantasy classes, peoples and creatures                                           |
+| Symbols         | 187, all drawn in code, including fantasy classes, peoples and creatures                                           |
 | Styles          | 23, from painted metal to pen, pencil, engraving, stickers and stamps, plus pixel art                              |
 | Borders         | 13: eight plants, an illuminated frame, knotwork, corners, beads, rope                                             |
 | Wax             | round, dripping, poured, overflowing, splattered                                                                   |
@@ -117,17 +123,18 @@ Files go to `out/`, with an `index.json` that lists every name, motto and blazon
 
 Every file starts with a comment that says what it does.
 
-| Where                                            | What                                                            |
-| ------------------------------------------------ | --------------------------------------------------------------- |
-| `src/core/grammar.js`                            | the rules that grow a coat, including which colours may touch   |
-| `src/core/blazon.js`                             | writes a coat as formal heraldic text, and reads that text back |
-| `src/core/charges.js`, `beasts.js`, `fantasy.js` | the symbols                                                     |
-| `src/core/field.js`, `geom.js`                   | patterns, bands, and fitting symbols into any outline           |
-| `src/core/ornament.js`                           | mantling, crowns, ribbons, plants, borders and wax              |
-| `src/core/styles.js`, `render.js`                | paints it all as SVG                                            |
-| `src/core/pixel.js`                              | turns drawings into pixel art                                   |
-| `src/app`                                        | the website: panels, stage, Explore, Library                    |
-| `src/app/models.js`, `solid.js`, `voxel.js`      | the 3D models                                                   |
+| Where                                                         | What                                                                          |
+| ------------------------------------------------------------- | ----------------------------------------------------------------------------- |
+| `src/core/grammar.js`                                         | the rules that grow a coat, including which colours may touch                 |
+| `src/core/blazon.js`                                          | writes a coat as formal heraldic text, and reads that text back               |
+| `src/core/charges.js`, `beasts.js`, `fantasy.js`, `sundry.js` | the symbols                                                                   |
+| `src/core/creatures.js`                                       | birds, dragons and other creatures, built from shared wings, heads and scales |
+| `src/core/field.js`, `geom.js`                                | patterns, bands, and fitting symbols into any outline                         |
+| `src/core/ornament.js`                                        | mantling, crowns, ribbons, plants, borders and wax                            |
+| `src/core/styles.js`, `render.js`                             | paints it all as SVG                                                          |
+| `src/core/pixel.js`                                           | turns drawings into pixel art                                                 |
+| `src/app`                                                     | the website: panels, stage, Explore, Library                                  |
+| `src/app/models.js`, `solid.js`, `voxel.js`                   | the 3D models                                                                 |
 
 ## Good to know
 

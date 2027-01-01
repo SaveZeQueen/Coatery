@@ -7,6 +7,7 @@ import { SHAPES } from './shapes.js';
 import { fit, toPath, clip, move, bbox, spline, limb, wind } from './geom.js';
 import { region, fieldPieces, ordinary, peripheral, scatter } from './field.js';
 import { emblem, tincturesOf, fieldTinctures, lawful } from './grammar.js';
+import { editionOf } from './draw.js';
 import { Paint, STYLES, ROLES } from './styles.js';
 import { fontOf } from './fonts.js';
 import {
@@ -230,11 +231,19 @@ function charges(g, slots, P, { bg, cc, key = 'charge', S = 200 } = {}) {
   const own = (i) => P.over(`${key}.${i}`, null);
   const any = slots.some((_, i) => own(i));
   if (g.t === 'counterchanged' && cc && !any) {
-    out.push(relief ? `<g fill="${P.fill('or', 'charge')}">${use(main)}</g>` : cc(use(main)));
     const l = P.line('sable');
-    if (P.pick || (l && !relief))
+    // Claws, beaks and the like are swapped along with the rest.
+    const whole = use(main) + (acc ? use(acc) : '');
+    // The outline goes underneath, so the edges of overlapping parts stay hidden.
+    if (l && !relief)
       out.push(
-        `<g fill="#000" fill-opacity="0" stroke="${P.two ? '#8a8a8a' : P.outer}" stroke-width="${f((l?.w ?? 0) / k)}">${use(main, (i) => P.tag(`${key}.${i}`, S))}</g>`,
+        `<g fill="none" stroke="${P.two ? '#8a8a8a' : P.outer}" stroke-width="${f((l.w * 1.4) / k)}" stroke-linejoin="round" pointer-events="none">${whole}</g>`,
+      );
+    out.push(relief ? `<g fill="${P.fill('or', 'charge')}">${whole}</g>` : cc(whole));
+    if (P.pick) out.push(`<g fill="#000" fill-opacity="0">${use(main, (i) => P.tag(`${key}.${i}`, S))}</g>`);
+    if (acc && !relief)
+      out.push(
+        `<g fill="${P.two || P.style.hatch ? '#77777a' : '#14121c'}" fill-opacity=".22" pointer-events="none">${use(acc)}</g>`,
       );
     if (det)
       out.push(
@@ -469,7 +478,13 @@ export function pickParts(design, parts = {}) {
   const sup = r.fork('supporters').chance(0.5)
     ? beasts.includes(has)
       ? has
-      : r.fork('beast').weighted(beasts.map((b) => [CHARGES[b].weight, b]))
+      : r
+          .fork('beast')
+          .weighted(
+            beasts
+              .filter((b) => CHARGES[b].since <= editionOf(design.seed))
+              .map((b) => [CHARGES[b].weight, b]),
+          )
     : 'none';
   out.supporters = parts.supporters === 'none' || CHARGES[parts.supporters] ? parts.supporters : sup;
   choose('stand', STANDS, out.supporters === 'none' ? { none: 40 } : {});

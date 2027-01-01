@@ -30,6 +30,7 @@ const HELP = `Usage: coatery [options]
   --wax <id>           ${Object.keys(WAX).join(', ')}
   --theme <id>         ${THEMES.join(', ')}
   --complexity <1-5>   How much heraldry to use
+  --strict             No symbol even partly on its own kind, metal or colour
   --blazon <text>      Draw this blazon instead of growing one
   --out <folder>       Where to write files (default out)
   --png <width>        Also write PNG files at this width
@@ -52,7 +53,7 @@ const { values: v } = parseArgs({
       'border',
       'wax',
     ].map((k) => [k, { type: 'string' }]),
-    ...['print', 'help'].map((k) => [k, { type: 'boolean' }]),
+    ...['print', 'strict', 'help'].map((k) => [k, { type: 'boolean' }]),
   ]),
 });
 /** Print a message and stop. */
@@ -83,7 +84,7 @@ if (!Number.isInteger(count) || count < 1) die('--count must be a whole number a
 if (complexity !== undefined && ![1, 2, 3, 4, 5].includes(complexity)) die('--complexity must be 1 to 5.');
 if (v.png && !(Number(v.png) > 0)) die('--png must be a width in pixels.');
 
-const seed = v.seed ?? Math.random().toString(36).slice(2, 9);
+const seed = v.seed ?? `2-${Math.random().toString(36).slice(2, 9)}`;
 const out = v.out ?? 'out';
 let Resvg;
 if (v.png || v.style === 'pixel')
@@ -111,7 +112,12 @@ const index = [];
 try {
   for (let i = 0; i < count; i++) {
     const s = count > 1 ? `${seed}-${i + 1}` : seed;
-    const d = generate(s, { complexity, theme: v.theme, blazon: v.blazon });
+    const d = generate(s, {
+      complexity,
+      theme: v.theme,
+      strict: v.strict ? 'full' : undefined,
+      blazon: v.blazon,
+    });
     console.log(`${s}  ${d.name}: ${d.blazon}`);
     if (v.print) continue;
     for (const form of forms) {

@@ -8,7 +8,7 @@ import { finish, download } from './raster.js';
 import { plate, ahead, sizeFor } from './press.js';
 import { virtual } from './virtual.js';
 import { enter } from './motion.js';
-import { FORM_NAMES, uploaded, grammarFields } from './panels.js';
+import { FORM_NAMES, STRICTNESS, uploaded, grammarFields } from './panels.js';
 import { info, realDesign, REAL_LOOK } from './glossary.js';
 
 let app;
@@ -41,6 +41,8 @@ const roll = {
   own: {},
   /** The filters, in the same form as the rules for new arms. */
   filter: null,
+  /** How closely these coats keep to the rule of tincture. */
+  strict: null,
   open: innerWidth > 700,
   key: '',
   top: 0,
@@ -58,11 +60,12 @@ const chosen = () => Object.values(roll.filter).filter(Boolean).length;
 export function explore() {
   // The first visit starts from whatever rules are set for new arms.
   roll.filter ??= Object.fromEntries(GRAMMAR.map((k) => [k, state[k]]));
+  roll.strict ??= state.strict;
   tools();
   const key = JSON.stringify(
     roll.real
       ? ['real', roll.mix, app.look()]
-      : [roll.seed, roll.mix, roll.filter, roll.own, state.strict, app.look()],
+      : [roll.seed, roll.mix, roll.filter, roll.own, roll.strict, app.look()],
   );
   wall ??= virtual($('explore-grid'), {
     scroller: $('explore'),
@@ -148,46 +151,66 @@ function tools() {
     Object.entries(FORM_NAMES).map(([v, n]) => new Option(n, v)),
   );
   form.value = state.form;
+  const rule = h(
+    'select',
+    {
+      id: 'explore-rule',
+      onchange: () => {
+        roll.strict = rule.value;
+        explore();
+      },
+    },
+    STRICTNESS.map(([v, n]) => new Option(n, v)),
+  );
+  rule.value = roll.strict;
   $('explore-say').textContent = roll.real
     ? 'Real arms, drawn by Coatery from their historic descriptions. Open one to see how it is made.'
     : 'New coats from random seeds. Filter for what you want, open one to edit it, or save it with the heart.';
   $('explore-tools').replaceChildren(
-    segment(
-      'Arms to show',
-      [
-        ['new', 'New arms', 'dice'],
-        ['real', 'Historic arms', 'arms'],
-      ],
-      roll.real ? 'real' : 'new',
-      (v) => {
-        source(v === 'real');
-        explore();
-      },
-    ),
-    h(
-      'div.with',
-      {},
+    ...[
       segment(
-        'Styles',
+        'Arms to show',
         [
-          ['mix', 'Mixed styles'],
-          ['one', 'Current style'],
+          ['new', 'New arms', 'dice'],
+          ['real', 'Historic arms', 'arms'],
         ],
-        roll.mix ? 'mix' : 'one',
+        roll.real ? 'real' : 'new',
         (v) => {
-          roll.mix = v === 'mix';
+          source(v === 'real');
           explore();
         },
       ),
-      info('styles'),
-    ),
-    h('label.inline', {}, 'Show as', form),
-    ...(roll.real
-      ? []
-      : [
-          h('button.primary', { type: 'button', id: 'explore-new', onclick: fresh }, icon('dice'), 'New set'),
-        ]),
-    ...(roll.real ? [] : [filters()]),
+      h(
+        'div.with',
+        {},
+        segment(
+          'Styles',
+          [
+            ['mix', 'Mixed styles'],
+            ['one', 'Current style'],
+          ],
+          roll.mix ? 'mix' : 'one',
+          (v) => {
+            roll.mix = v === 'mix';
+            explore();
+          },
+        ),
+        info('styles'),
+      ),
+      h('label.inline', {}, 'Show as', form),
+      !roll.real && h('div.with', {}, h('label.inline', {}, 'Heraldry rules', rule), info('rule')),
+      ...(roll.real
+        ? []
+        : [
+            h(
+              'button.primary',
+              { type: 'button', id: 'explore-new', onclick: fresh },
+              icon('dice'),
+              'New set',
+            ),
+          ]),
+      ...(roll.real ? [] : [filters()]),
+    ].filter(Boolean),
   );
   // Redrawing the controls must not lose the keyboard's place.
   if (focus) $(focus)?.focus({ preventScroll: true });
@@ -294,7 +317,7 @@ function order(i) {
       Object.assign(look, REAL_LOOK, { form: look.form, style: TRUE[i % TRUE.length], shape: '' });
     return [`${REAL[i]}|${roll.key}`, { design: realDesign(REAL[i]), look }, size];
   }
-  const rules = app.rules({ ...state, ...roll.filter });
+  const rules = app.rules({ ...state, ...roll.filter, strict: roll.strict });
   const seed = seedOf(i, rules);
   return [`${seed}|${roll.key}`, { seed, rules, look }, size];
 }
@@ -309,6 +332,7 @@ function card(i) {
   const saved = () => ({
     ...snapshot(),
     ...roll.filter,
+    strict: roll.strict,
     seed,
     blazon: real ? job.design.blazon : '',
     name: real ? real.name : '',

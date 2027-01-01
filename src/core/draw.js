@@ -122,8 +122,22 @@ export function art(parts, { holes = [], detail = [], accent = [], keep = false 
   };
 }
 
+/** The edition of symbols a seed draws on: 2 if it starts with "2-", otherwise 1. */
+export const editionOf = (seed) => (/^2-/.test(seed) ? 2 : 1);
+
 export const CHARGES = {};
-/** Register a charge. Tags feed the theme picker; `many` is the blazon plural. */
-export function def(id, one, many, tags, parts, { weight = 1, beast = false, noun, ...rest } = {}) {
-  CHARGES[id] = { id, one, many, tags, weight, beast, noun, ...art(parts, rest) };
+/**
+ * Register a charge. Tags feed the theme picker; `many` is the blazon plural.
+ * `since` is the edition whose new arms may first draw it at random, so that
+ * adding a symbol never changes the arms an older seed grows.
+ */
+export function def(
+  id,
+  one,
+  many,
+  tags,
+  parts,
+  { weight = 1, beast = false, noun, since = 1, ...rest } = {},
+) {
+  CHARGES[id] = { id, one, many, tags, weight, beast, noun, since, ...art(parts, rest) };
 }

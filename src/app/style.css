@@ -710,6 +710,27 @@ input[type='range']:focus-visible {
   accent-color: var(--accent);
   flex: none;
 }
+/* How the arms do against the rule of tincture. */
+.verdict {
+  display: flex;
+  gap: 8px;
+  margin: 8px 0;
+  font-size: 14px;
+  line-height: 1.4;
+}
+.verdict svg {
+  flex: none;
+  width: 18px;
+  height: 18px;
+  margin-top: 1px;
+  color: var(--vert);
+}
+.verdict.part svg {
+  color: var(--or);
+}
+.verdict.bad svg {
+  color: var(--gules);
+}
 /* Colour buttons. Each opens the picker. */
 .drop {
   display: block;

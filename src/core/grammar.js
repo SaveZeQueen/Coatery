@@ -7,7 +7,7 @@
 //   ordinary    -> kind line tincture [charges upon it]
 //   charges     -> count charge tincture [arrangement]
 //   peripheral  -> chief | base | canton | bordure | orle | tressure
-import { TINCTURES, SOLIDS, FURS, PALETTES, deltaE, solidOf } from './tinctures.js';
+import { TINCTURES, SOLIDS, METALS, FURS, PALETTES, deltaE, solidOf } from './tinctures.js';
 import { CHARGES, CHARGE_IDS } from './charges.js';
 
 export const DIVISIONS = {
@@ -96,6 +96,79 @@ export function lawful(t, bgs) {
   return !kinds.has(cls(t));
 }
 
+/** What `lawful` allows, but a divided background must also be lawful part by part. */
+const clear = (t, bgs) => t === 'counterchanged' || bgs.every((b) => lawful(t, [b]));
+
+/**
+ * Where a coat sets metal on metal or colour on colour. Returns a list of
+ * { part, t, on }: the part, its tincture, and the tincture under it.
+ *
+ * Usual practice calls a field of a metal and a colour neutral, so anything may
+ * lie on it. `strict` also reports a part that only partly breaks the rule.
+ * Bordures, chiefs and other edges sit beside a divided field, so they pass.
+ */
+export function clashes(coat, strict = false) {
+  if (coat.type !== 'simple')
+    return [...coat.parts, coat.over].filter(Boolean).flatMap((c) => clashes(c, strict));
+  const { field, ordinary, charges, edges } = coat;
+  const out = [];
+  const test = (part, t, bgs, partly) => {
+    if (!t || (partly ? clear(t, bgs) : lawful(t, bgs))) return;
+    out.push({ part, t, on: bgs.find((b) => !lawful(t, [b])) });
+  };
+  const bgs = fieldTinctures(field);
+  if (field.type === 'semy') test('field', field.ct, bgs, strict);
+  test('ordinary', ordinary?.t, bgs, strict);
+  test('charges', charges?.t, bgs, strict);
+  for (const e of edges) test('edge', e.t, bgs, strict && ['orle', 'tressure'].includes(e.kind));
+  for (const x of [ordinary, ...edges])
+    if (x?.on && x.t !== 'counterchanged') test('on', x.on.t, [x.t], strict);
+  return out;
+}
+
+/**
+ * Recolour a coat so that it has no clashes, even partial ones. Parts that lie
+ * over both halves of a divided field are counterchanged; otherwise the field
+ * or the part takes the nearest lawful tincture. Shapes are left alone.
+ */
+export function mend(coat) {
+  if (coat.type !== 'simple') {
+    const out = { ...coat, parts: coat.parts.map(mend) };
+    if (coat.over) out.over = mend(coat.over);
+    return out;
+  }
+  const c = structuredClone(coat);
+  const bgs = () => fieldTinctures(c.field);
+  const used = tincturesOf(c);
+  /** A tincture that is lawful on all of `under`, from the coat's own if it can be. */
+  const pick = (under, avoid = []) => {
+    const ok = [...used, ...SOLIDS].filter(
+      (t) => !TINCTURES[t].fur && !under.includes(t) && !avoid.includes(t) && clear(t, under),
+    );
+    return ok.find((t) => under.every((b) => deltaE(hue(t), hue(b)) > 28)) ?? ok[0];
+  };
+  const halves = c.field.type === 'division' && c.field.t.length === 2;
+  const inner = (e) => ['orle', 'tressure'].includes(e.kind);
+  for (const x of [c.ordinary, c.charges, ...c.edges.filter(inner)]) {
+    if (!x || clear(x.t, bgs())) continue;
+    if (new Set(bgs().map(cls)).size < 2) x.t = pick(bgs());
+    else if (halves) x.t = 'counterchanged';
+    else {
+      // A pattern, or three parts: a metal on a field that is all colours. The
+      // other way round would need more metals than there are.
+      if (cls(x.t) !== 'metal') x.t = used.find((t) => METALS.includes(t)) ?? 'or';
+      const list = [];
+      for (const t of c.field.t) list.push(cls(t) === 'colour' && !list.includes(t) ? t : pick([x.t], list));
+      c.field.t = list;
+    }
+  }
+  if (c.field.type === 'semy' && !clear(c.field.ct, bgs())) c.field.ct = pick(bgs());
+  for (const e of c.edges) if (!inner(e) && !lawful(e.t, bgs())) e.t = pick(bgs()) ?? e.t;
+  for (const x of [c.ordinary, ...c.edges])
+    if (x?.on && x.t !== 'counterchanged' && !clear(x.on.t, [x.t])) x.on.t = pick([x.t]);
+  return c;
+}
+
 /** Grows one coat. Each method expands one rule of the grammar above. */
 class Grower {
   constructor(rng, opt) {
@@ -147,7 +220,8 @@ class Grower {
   }
   charge(rng, small = false) {
     if (this.opt.charge && CHARGES[this.opt.charge]) return this.opt.charge;
-    let ids = CHARGE_IDS;
+    // Seeds from an older edition only know the symbols of their time.
+    let ids = CHARGE_IDS.filter((c) => CHARGES[c].since <= (this.opt.edition ?? 1));
     if (this.opt.theme) ids = ids.filter((c) => CHARGES[c].tags.includes(this.opt.theme));
     const fine = new Set([
       'wyvern',
@@ -167,6 +241,16 @@ class Grower {
       'stag',
       'phoenix',
       'dragon-head',
+      'dragon',
+      'eagle-double',
+      'peacock',
+      'scorpion',
+      'bridge',
+      'windmill',
+      'beehive',
+      'escarbuncle',
+      'lion-passant',
+      'lion-passant-guardant',
     ]);
     // Adventuring symbols stay rarer than classic charges until a theme asks for them.
     const rare = (c) =>
@@ -319,7 +403,10 @@ class Grower {
 }
 
 /** Grow a syntax tree. See README for the options. */
-export const growCoat = (rng, opt = {}) => new Grower(rng, opt).coat();
+export const growCoat = (rng, opt = {}) => {
+  const coat = new Grower(rng, opt).coat();
+  return opt.strict === 'full' ? mend(coat) : coat;
+};
 
 /** The first charge that best represents a coat, for badges, seals and names. */
 export function emblem(coat) {

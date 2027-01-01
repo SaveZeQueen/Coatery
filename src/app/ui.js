@@ -55,6 +55,7 @@ const ICONS = {
     'M3 3l18 18M10 5.300A9 9 0 0 1 12 5c6 0 10 7 10 7a17 17 0 0 1-3 3.700M6 7a17 17 0 0 0-4 5s4 7 10 7a9 9 0 0 0 4-1',
   copy: 'M9 9h11v11H9zM5 15H4V4h11v1',
   bin: 'M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13M10 11v5M14 11v5',
+  check: 'M4 12.5L9.5 18L20 6.5',
   close: 'M6 6l12 12M18 6 6 18',
   reset: 'M4 4v6h6M4.500 10A8 8 0 1 1 4 14',
   search: 'M10.500 4a6.500 6.500 0 1 0 0 13 6.500 6.500 0 0 0 0-13M15.500 15.500 21 21',
@@ -256,6 +257,9 @@ export function tinctureCss(t, pal) {
   if (!T.fur) return pal[t];
   return PATTERN[T.cut].replaceAll('var(--a)', pal[T.fur[0]]).replaceAll('var(--b)', pal[T.fur[1]]);
 }
+/** An everyday word for a tincture, such as "gold". */
+export const plainly = (t) =>
+  TINCTURES[t].fur ? TINCTURES[t].name : t === 'or' ? 'gold' : PLAIN[t].split(',')[0];
 const tinctureName = (t) => (t === 'counterchanged' ? 'Counterchanged' : cap(TINCTURES[t].name));
 /** The rows of the picker's list of heraldic colours. */
 const listed = (list, pal) => list.map((t) => [t, tinctureName(t), PLAIN[t], tinctureCss(t, pal)]);
