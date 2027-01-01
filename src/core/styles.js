@@ -456,8 +456,9 @@ export class Paint {
     return { c: ink, w: 2 * o.w * thick, dash: o.dash };
   }
   /** Stroke attributes that outline a shape painted in tincture t. */
-  stroke(t, scale = 1) {
-    const l = this.line(t);
+  stroke(t, scale = 1, onDark = false) {
+    const rim = onDark && this.rim(t);
+    const l = rim ? { w: 2.4 * this.rimWidth, c: rim } : this.line(t);
     if (!l) return '';
     return ` stroke="${l.c}" stroke-width="${f(l.w / scale)}" paint-order="stroke" stroke-linejoin="round"${
       l.dash
@@ -475,7 +476,23 @@ export class Paint {
     if (this.style.hatch) return under(t) === 'sable' ? '#faf8f1' : '#1b1b1f';
     if (this.styleId === 'neon') return this.style.outline.of(this.palette[t] ?? t);
     const c = this.base(t);
-    return lightness(c) < 22 ? mix(c, '#ffffff', 0.3) : mix(c, '#0c0a14', this.style.soft ? 0.56 : 0.42);
+    return lightness(c) < 22 ? mix(c, '#ffffff', 0.36) : mix(c, '#0c0a14', this.style.soft ? 0.56 : 0.42);
+  }
+  /**
+   * The pale line just inside the edge of a very dark shape. A black outline
+   * cannot be seen on black, so this shows where the shape ends. Null if the
+   * shape is light enough, or the style marks its edges in another way.
+   */
+  rim(t) {
+    const s = this.style;
+    if (this.pass || this.two || s.hatch || s.pixel || s.bloom || s.mono || this.styleId === 'wax')
+      return null;
+    if (!this.tune.line) return null;
+    const c = this.base(t);
+    return lightness(c) < 22 ? mix(c, '#ffffff', 0.34) : null;
+  }
+  get rimWidth() {
+    return 0.75 * this.u * Math.min(1.6, this.tune.line);
   }
   /** Ink used for engraver's strokes on a shape painted in t. */
   scratch(t) {
@@ -485,13 +502,17 @@ export class Paint {
     return lightness(c) < 26 ? mix(c, '#ffffff', 0.4) : mix(c, '#0d0a12', 0.72);
   }
   get softly() {
+    return this.softIn();
+  }
+  /** The same blend, over a fixed area `R` for shapes that are drawn through a mask. */
+  softIn(R) {
     const s = this.style.soft;
     const k = this.tune.shade;
     if (!s || !k || this.pass) return '';
     const u = this.u * s.size;
     const sh = (dx, dy, sd, inn, out) =>
       `<feOffset in="SourceAlpha" dx="${f(dx)}" dy="${f(dy)}"/><feGaussianBlur stdDeviation="${f(sd)}" result="${inn}"/><feComposite in="SourceAlpha" in2="${inn}" operator="out" result="${out}"/>`;
-    return ` filter="${this.def('soft', (id) => `<filter id="${id}" x="-12%" y="-12%" width="124%" height="124%" color-interpolation-filters="sRGB">${sh(-u * 0.75, -u, u * 0.8, 'a1', 'a2')}<feFlood flood-color="#0b0710" flood-opacity="${f(Math.min(1, s.dark * k))}"/><feComposite in2="a2" operator="in" result="lo"/>${sh(u * 0.55, u * 0.75, u * 0.55, 'b1', 'b2')}<feFlood flood-color="#fffaf0" flood-opacity="${f(Math.min(1, s.light * k))}"/><feComposite in2="b2" operator="in" result="hi"/><feMerge><feMergeNode in="SourceGraphic"/><feMergeNode in="lo"/><feMergeNode in="hi"/></feMerge></filter>`)}"`;
+    return ` filter="${this.def(R ? `soft${Math.round(R.x)}.${Math.round(R.y)}.${Math.round(R.w)}.${Math.round(R.h)}` : 'soft', (id) => `<filter id="${id}" ${R ? `filterUnits="userSpaceOnUse" x="${f(R.x)}" y="${f(R.y)}" width="${f(R.w)}" height="${f(R.h)}"` : 'x="-12%" y="-12%" width="124%" height="124%"'} color-interpolation-filters="sRGB">${sh(-u * 0.75, -u, u * 0.8, 'a1', 'a2')}<feFlood flood-color="#0b0710" flood-opacity="${f(Math.min(1, s.dark * k))}"/><feComposite in2="a2" operator="in" result="lo"/>${sh(u * 0.55, u * 0.75, u * 0.55, 'b1', 'b2')}<feFlood flood-color="#fffaf0" flood-opacity="${f(Math.min(1, s.light * k))}"/><feComposite in2="b2" operator="in" result="hi"/><feMerge><feMergeNode in="SourceGraphic"/><feMergeNode in="lo"/><feMergeNode in="hi"/></feMerge></filter>`)}"`;
   }
   strokesFor(polys, k = 1, seed = 1, extra = {}) {
     const L = this.style.lines;
@@ -528,6 +549,10 @@ export class Paint {
       const h = this.strokesFor(P, 1, 1 + (Math.abs(Math.round(box.x * 7 + box.y * 13)) % 997));
       if (h) body += `<path d="${h}" fill="${this.scratch(t)}" pointer-events="none"/>`;
     }
+    // Parts that overlap within one shape would show their hidden edges.
+    const rim = !bare && polys.length === 1 && this.rim(t);
+    if (rim)
+      body += `<path d="${d}" clip-path="${this.def(`e${this.count++}`, (id) => `<clipPath id="${id}"><path d="${d}"/></clipPath>`)}" fill="none" stroke="${rim}" stroke-width="${f(this.rimWidth * 2)}" pointer-events="none"/>`;
     if (veins.length && !this.style.pixel)
       body += `<path d="${toPath(veins.map((p) => wind(p)))}" fill="${this.shade(t)}" pointer-events="none"/>`;
     out += this.softly ? `<g${this.softly}>${body}</g>` : body;

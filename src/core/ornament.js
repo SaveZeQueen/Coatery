@@ -95,17 +95,6 @@ export function acanthus(spine, { lobes = 4, cut = 0.5, sides = [1, -1], from = 
     }
   return { polys: [leaf], veins };
 }
-/** One strip of cloth along a spine, with its folds. */
-const strap = (spine) => ({
-  polys: [limb(spine, 10)],
-  veins: [
-    limb(
-      spine.map(([x, y, w], i) => [x + 1, y + w * 0.22, i === 0 || i === spine.length - 1 ? 0 : 1.6]),
-      10,
-    ),
-  ],
-});
-
 // ---- Mantling: the right half, measured from the helm's neck ----
 export const MANTLES = {
   acanthus: { name: 'Acanthus leaves', weight: 4 },
@@ -114,386 +103,755 @@ export const MANTLES = {
   cloth: { name: 'Draped cloth', weight: 1 },
   feathers: { name: 'Feathers', weight: 0.8 },
 };
-/** The cloth that falls from the helm, for the right side. Each `kind` is one branch. */
+/** Points of a spiral that runs in from "from", heading along angle "g". dir 1 turns clockwise. */
+function spiral([x, y], g, R, dir, turns = 1.1, n = 9) {
+  const c = [x - dir * R * Math.sin(g), y + dir * R * Math.cos(g)];
+  const a0 = Math.atan2(y - c[1], x - c[0]);
+  return Array.from({ length: n }, (_, i) => {
+    const k = (i + 1) / n;
+    const a = a0 + dir * k * turns * 2 * PI;
+    const q = R * (1 - 0.8 * k);
+    return [c[0] + q * Math.cos(a), c[1] + q * Math.sin(a)];
+  });
+}
+/**
+ * A strip of cloth cut into leaves and curled at the tip, as engravers draw it.
+ * Returns the leaf, and the edges of its lobes where the lining is turned over.
+ */
+function foliage(spine, curl, { lobes = 4, from = 0.06, lean = 1 } = {}) {
+  const end = spine.at(-1);
+  const pre = spine.at(-2);
+  const tail = spiral(end, Math.atan2(end[1] - pre[1], end[0] - pre[0]), ...curl);
+  const pts = [
+    ...spine,
+    ...tail.map(([x, y], i) => [x, y, end[2] * 0.62 * (1 - i / tail.length) ** 0.75 + 1.6]),
+  ];
+  const R = rail(pts);
+  // How far along the whole strip the leafy part reaches.
+  const size = (list) =>
+    list.slice(1).reduce((s, q, i) => s + Math.hypot(q[0] - list[i][0], q[1] - list[i][1]), 0);
+  const to = (size(spine) / size(pts)) * 1.02;
+  const off = (t, k, q, fwd = 0) => {
+    const p = R(t);
+    return [p.x - p.ty * k * p.w * q + p.tx * fwd * p.w, p.y + p.tx * k * p.w * q + p.ty * fwd * p.w];
+  };
+  const d = (to - from) / lobes;
+  const turned = [];
+  const side = (k) => {
+    const out = [];
+    const big = k === lean ? 1 : 0.62;
+    for (let i = 0; i < lobes; i++) {
+      const a = from + d * (i + (k === lean ? 0 : 0.34));
+      if (a + d * 0.9 > to) break;
+      const notch = [...off(a, k, i ? 0.4 * big : 0.5), i ? 1 : 0];
+      const lobe = [
+        off(a + d * 0.12, k, 0.74 * big, -0.08),
+        off(a + d * 0.3, k, 1.02 * big),
+        [...off(a + d * 0.44, k, 1.0 * big, 0.12), 1],
+        off(a + d * 0.56, k, 1.08 * big),
+        off(a + d * 0.76, k, 1.16 * big, 0.14),
+        [...off(a + d * 0.92, k, 1.0 * big, 0.5), 1],
+        off(a + d * 0.94, k, 0.66 * big, 0.14),
+      ];
+      out.push(notch, ...lobe);
+      if (k === lean && i % 2 === (lobes > 3 ? 1 : 0))
+        turned.push(
+          spline(
+            [
+              [...lobe[0], 1],
+              lobe[1],
+              lobe[2],
+              lobe[3],
+              lobe[4],
+              lobe[5],
+              off(a + d * 0.72, k, 0.78, 0.08),
+              off(a + d * 0.42, k, 0.64),
+            ],
+            true,
+            5,
+          ),
+        );
+    }
+    for (let i = 0; i <= 12; i++) {
+      const t = to + ((1 - to) * i) / 12;
+      out.push([...off(t, k, 0.5), i ? 0 : 1]);
+    }
+    return out;
+  };
+  const leaf = spline([...side(1), ...side(-1).reverse()], true, 4);
+  const along = (a, b, q, w, n = 9) =>
+    limb(
+      Array.from({ length: n }, (_, i) => [
+        ...off(a + ((b - a) * i) / (n - 1), lean, q),
+        i === 0 || i === n - 1 ? 0 : w,
+      ]),
+      4,
+    );
+  // The rib runs into the curl; gathers fan out from the root; each lobe has its own vein.
+  const veins = [
+    along(from, 0.94, 0, 1.9, 18),
+    along(0.01, to * 0.44, 0.3, 1.3),
+    along(0.01, to * 0.34, -0.28, 1.1),
+  ];
+  for (let i = 0; i < lobes; i++)
+    for (const k of [1, -1]) {
+      const a = from + d * (i + (k === lean ? 0 : 0.34));
+      if (a + d * 0.9 > to) break;
+      const z = k === lean ? 1 : 0.6;
+      veins.push(
+        limb([
+          [...off(a + d * 0.06, k, 0.06), 0],
+          [...off(a + d * 0.4, k, 0.36 * z), 1.5],
+          [...off(a + d * 0.8, k, 0.8 * z, 0.16), 0],
+        ]),
+      );
+    }
+  return { leaf: { polys: [leaf], veins }, turned };
+}
+/**
+ * A flat ribbon that waves through space: the curve "line" swept along "v". It
+ * shows its face where it runs one way and its lining where it doubles back.
+ */
+function pennon(line, v, steps = 12) {
+  const c = spline(line, false, steps);
+  const sign = (i) => {
+    const a = c[Math.max(0, i - 1)];
+    const b = c[Math.min(c.length - 1, i + 1)];
+    return Math.sign((b[0] - a[0]) * v[1] - (b[1] - a[1]) * v[0]) || 1;
+  };
+  const runs = [];
+  for (let i = 0; i < c.length; i++) {
+    const s = sign(i);
+    if (runs.at(-1)?.s !== s) {
+      const last = runs.at(-1)?.pts.at(-1);
+      runs.push({ s, pts: last ? [last] : [] });
+    }
+    runs.at(-1).pts.push(c[i]);
+  }
+  const main = runs[0].s;
+  return runs.map(({ s, pts }, n) => {
+    const at = (q, k) => [q[0] + v[0] * k, q[1] + v[1] * k];
+    const far = [...pts].reverse().map((q) => at(q, 1));
+    const tail = n === runs.length - 1;
+    const e = pts.at(-1);
+    const p = pts.at(-3) ?? pts[0];
+    const l = Math.hypot(e[0] - p[0], e[1] - p[1]) || 1;
+    const bite = [e[0] + v[0] / 2 - ((e[0] - p[0]) / l) * 15, e[1] + v[1] / 2 - ((e[1] - p[1]) / l) * 15];
+    const fold = (k, a, b, w) => {
+      const list = pts.slice(Math.floor(pts.length * a), Math.ceil(pts.length * b));
+      return (
+        list.length > 3 &&
+        limb(
+          list.map((q, i) => [...at(q, k), i === 0 || i === list.length - 1 ? 0 : w]),
+          2,
+        )
+      );
+    };
+    return {
+      face: s === main,
+      polys: [[...pts, ...(tail ? [bite] : []), ...far]],
+      veins: [fold(0.3, 0, 0.62, 1.3), fold(0.62, 0.3, 0.95, 1.3), fold(0.8, 0, 0.4, 1)].filter(Boolean),
+    };
+  });
+}
+/** A curled ostrich plume along a spine, its edge split into barbs. */
+function plume(spine) {
+  const R = rail(spine);
+  const off = (t, k, q, fwd = 0) => {
+    const p = R(t);
+    return [p.x - p.ty * k * p.w * q + p.tx * fwd * p.w, p.y + p.tx * k * p.w * q + p.ty * fwd * p.w];
+  };
+  const side = (k) => {
+    const cuts = k > 0 ? [0.34, 0.55, 0.74] : [0.44, 0.66, 0.84];
+    const out = [];
+    for (let i = 0; i <= 16; i++) {
+      const t = i / 16.5;
+      out.push(off(t, k, 0.5));
+      const c = cuts.find((q) => q >= t && q < t + 1 / 16.5);
+      if (c) out.push([...off(c, k, 0.56, 0.1), 1], [...off(c - 0.012, k, 0.3), 1]);
+    }
+    return out;
+  };
+  const tip = R(1);
+  const veins = [
+    limb(
+      Array.from({ length: 14 }, (_, i) => {
+        const q = R((i / 13) * 0.96);
+        return [q.x, q.y, i === 13 ? 0 : 2.3 - i * 0.1];
+      }),
+      3,
+    ),
+  ];
+  for (let i = 2; i < 9; i++)
+    for (const k of [1, -1]) {
+      const a = i / 10 + (k > 0 ? 0 : 0.03);
+      veins.push(
+        limb(
+          [
+            [...off(a, k, 0.08), 0],
+            [...off(a + 0.04, k, 0.24), 0.9],
+            [...off(a + 0.1, k, 0.4), 0],
+          ],
+          3,
+        ),
+      );
+    }
+  return { polys: [spline([...side(1), [tip.x, tip.y], ...side(-1).reverse()], true, 3)], veins };
+}
+/** The cloth that falls from the helm, for the right side. Each "kind" is one branch. */
 export function mantling(kind, r, high) {
   const out = [];
   const j = (n) => r.range(-n, n);
-  const jit = (s, n = 5) => s.map(([x, y, w], i) => (i ? [x + j(n), y + j(n), w] : [x, y, w]));
+  const jit = (s, n = 4) => s.map(([x, y, ...w], i) => (i ? [x + j(n), y + j(n), ...w] : [x, y, ...w]));
   const put = (t, g, key) => out.push({ key, t, layer: t === 'col' ? 'ordinary' : 'piece', ...g });
   const a = (n) => (n % 2 ? 'met' : 'col');
   const b = (n) => (n % 2 ? 'col' : 'met');
+  const low = (list) => (high ? [] : list);
   if (kind === 'acanthus' || !MANTLES[kind]) {
+    // [spine, curl, lobes, which side the big lobes are on], from the top down.
     const runs = [
       [
         [
-          [8, -34, 10],
-          [44, -84, 15],
-          [92, -106, 21],
-          [128, -84, 18],
-          [132, -58, 10],
-          [118, -50, 0],
+          [4, -28, 6],
+          [32, -68, 16],
+          [78, -104, 25],
+          [128, -108, 26],
+          [160, -80, 18],
         ],
-        [
-          [70, -98, 8],
-          [96, -128, 14],
-          [128, -138, 12],
-          [142, -122, 0],
-        ],
+        [15, 1, 1.2],
+        4,
+        -1,
       ],
       [
         [
-          [16, -14, 16],
-          [66, -52, 20],
-          [128, -44, 26],
-          [166, -8, 22],
-          [168, 24, 12],
-          [152, 32, 0],
+          [10, -12, 8],
+          [60, -42, 21],
+          [122, -46, 30],
+          [170, -16, 27],
+          [184, 26, 18],
+        ],
+        [15, 1, 1.15],
+        4,
+        -1,
+      ],
+      ...low([
+        [
+          [
+            [14, 4, 7],
+            [84, 2, 21],
+            [140, 38, 30],
+            [164, 90, 27],
+            [160, 134, 17],
+          ],
+          [16, 1, 1.15],
+          4,
+          -1,
         ],
         [
-          [104, -50, 10],
-          [142, -76, 16],
-          [176, -72, 13],
-          [186, -52, 0],
+          [
+            [18, 6, 5],
+            [72, 32, 9],
+            [112, 74, 16],
+            [134, 134, 27],
+            [148, 188, 25],
+            [140, 224, 16],
+          ],
+          [15, 1, 1.15],
+          4,
+          -1,
         ],
-      ],
-      ...(high
-        ? []
-        : [
-            [
-              [
-                [24, 4, 16],
-                [92, -8, 22],
-                [146, 34, 27],
-                [160, 88, 22],
-                [142, 116, 11],
-                [126, 112, 0],
-              ],
-              [
-                [136, 22, 10],
-                [176, 26, 17],
-                [192, 58, 13],
-                [184, 78, 0],
-              ],
-            ],
-            [
-              [
-                [60, 10, 12],
-                [122, 48, 18],
-                [138, 112, 26],
-                [152, 168, 23],
-                [136, 200, 12],
-                [118, 196, 0],
-              ],
-              [
-                [138, 122, 10],
-                [176, 132, 17],
-                [188, 166, 13],
-                [178, 186, 0],
-              ],
-            ],
-            [
-              [
-                [112, 90, 10],
-                [126, 160, 17],
-                [134, 214, 23],
-                [124, 262, 18],
-                [100, 280, 10],
-                [84, 272, 0],
-              ],
-              [
-                [132, 214, 9],
-                [160, 226, 15],
-                [166, 256, 11],
-                [156, 272, 0],
-              ],
-            ],
-          ]),
+        [
+          [
+            [96, 130, 3],
+            [114, 182, 15],
+            [120, 230, 22],
+            [110, 270, 15],
+          ],
+          [13, 1, 1.1],
+          3,
+          -1,
+        ],
+      ]),
     ];
-    runs
-      .map((q, i) => [q, i])
-      .reverse()
-      .forEach(([[main, side], i]) => {
-        const m = jit(main);
-        const s = side.map(([x, y, w], k) => (k ? [x + j(6), y + j(6), w] : [x, y, w]));
-        put(b(i), acanthus(s, { lobes: 3 }), `mantle.${i}.b`);
-        put(
-          b(i),
-          strap(m.slice(0, 4).map(([x, y, w], k) => [x - 3, y + 5, w * [0.9, 0.95, 0.7, 0][k]])),
-          `mantle.${i}.s`,
-        );
-        put(a(i), acanthus(m, { lobes: high ? 4 : 5, from: 0.1 }), `mantle.${i}.a`);
+    const sprigs = [
+      [
+        [
+          [64, -96, 6],
+          [92, -130, 14],
+          [126, -150, 14],
+        ],
+        [9, 1, 1],
+        2,
+        -1,
+      ],
+      [
+        [
+          [130, -48, 7],
+          [172, -66, 15],
+          [204, -52, 13],
+        ],
+        [9, 1, 1],
+        2,
+        -1,
+      ],
+      ...low([
+        [
+          [
+            [146, 44, 7],
+            [188, 50, 15],
+            [210, 80, 13],
+          ],
+          [9, 1, 1],
+          2,
+          -1,
+        ],
+        [
+          [
+            [142, 140, 7],
+            [182, 148, 15],
+            [202, 178, 12],
+          ],
+          [9, 1, 1],
+          2,
+          -1,
+        ],
+        [
+          [
+            [122, 222, 6],
+            [156, 238, 13],
+            [170, 266, 10],
+          ],
+          [8, 1, 1],
+          2,
+          -1,
+        ],
+      ]),
+    ];
+    for (let i = runs.length - 1; i >= 0; i--) {
+      const [s, c, lobes, lean] = runs[i];
+      const m = jit(s);
+      const [s2, c2, l2, e2] = sprigs[i];
+      const sprig = foliage(jit(s2, 3), c2, { lobes: l2, lean: e2 });
+      put(b(i), sprig.leaf, `mantle.${i}.b`);
+      // The lining shows as a smooth, gathered edge along the inside of the curve.
+      const inner = m.map(([x, y, w], k) => {
+        const [x0, y0] = m[Math.max(0, k - 1)];
+        const [x1, y1] = m[Math.min(m.length - 1, k + 1)];
+        const d = Math.hypot(x1 - x0, y1 - y0) || 1;
+        return [
+          x - ((y1 - y0) / d) * w * 0.42,
+          y + ((x1 - x0) / d) * w * 0.42,
+          k === m.length - 1 ? 0 : w * 0.72,
+        ];
       });
+      put(b(i), { polys: [limb(inner, 9)], veins: [] }, `mantle.${i}.s`);
+      const front = foliage(m, c, { lobes, lean });
+      put(a(i), front.leaf, `mantle.${i}.a`);
+      for (const p of front.turned) put(b(i), { polys: [p], veins: [] }, `mantle.${i}.t`);
+    }
   } else if (kind === 'scrolls') {
-    const curl = (x, y, R, dir, a0, turns = 1.15) =>
-      Array.from({ length: 11 }, (_, i) => {
-        const k = i / 10;
-        const g = a0 + dir * k * turns * 2 * PI;
-        const q = R * (1 - k) ** 0.8;
-        return [x + q * Math.cos(g), y + q * Math.sin(g)];
-      });
-    const runs = [
-      {
-        from: [
-          [10, -30],
-          [60, -44],
-          [92, -84],
-        ],
-        c: [98, -140, 34, -1, 1.2],
-      },
-      {
-        from: [
-          [14, -18],
-          [80, -28],
-          [140, -52],
-        ],
-        c: [166, -92, 28, -1, 1.35],
-      },
-      {
-        from: [
-          [18, -6],
-          [90, 4],
-          [142, 0],
-        ],
-        c: [170, -28, 26, -1, 1.5],
-      },
-      {
-        from: [
-          [22, 4],
-          [70, 24],
-          [112, 30],
-        ],
-        c: [136, 54, 24, 1, -1.5],
-      },
-      ...(high
-        ? []
-        : [
-            {
-              from: [
-                [60, 16],
-                [118, 60],
-                [130, 110],
-              ],
-              c: [156, 138, 28, -1, 2.7],
-            },
-            {
-              from: [
-                [110, 60],
-                [122, 150],
-                [122, 196],
-              ],
-              c: [146, 222, 28, -1, 2.8],
-            },
-          ]),
-    ];
-    runs
-      .map((q, i) => [q, i])
-      .reverse()
-      .forEach(([q, i]) => {
-        const pts = [...q.from, ...curl(...q.c)];
-        const n = pts.length;
-        const w = pts.map(([x, y], k) => [
-          x,
-          y,
-          k < 2 ? 12 : Math.max(0, 25 * (1 - (k - 2) / (n - 3)) ** 0.7),
-        ]);
-        put(b(i), strap(w.map(([x, y, z], k) => [x + 2, y + 5, k > n - 4 ? 0 : z * 0.9])), `mantle.${i}.b`);
-        put(a(i), strap(w), `mantle.${i}.a`);
-        const [tx, ty] = pts[3];
-        const [ux, uy] = pts[5];
-        const g = Math.atan2(uy - ty, ux - tx) + 0.7 * q.c[3] * -1;
-        put(
-          a(i),
-          acanthus(
-            [
-              [tx, ty, 7],
-              [tx + 16 * Math.cos(g), ty + 16 * Math.sin(g), 12],
-              [tx + 34 * Math.cos(g + 0.3), ty + 34 * Math.sin(g + 0.3), 9],
-              [tx + 44 * Math.cos(g + 0.7), ty + 44 * Math.sin(g + 0.7), 0],
-            ],
-            { lobes: 3 },
-          ),
-          `mantle.${i}.l`,
-        );
-      });
-  } else if (kind === 'ribbons') {
     const runs = [
       [
-        [8, -30, 12],
-        [50, -62, 24],
-        [100, -64, 26],
-        [128, -104, 24],
-        [116, -132, 10],
-        [100, -128, 0],
+        [
+          [8, -28, 11],
+          [44, -62, 18],
+          [84, -106, 22],
+          [110, -140, 20],
+        ],
+        [24, 1, 1.45],
       ],
       [
-        [14, -12, 14],
-        [80, -20, 30],
-        [138, -30, 32],
-        [170, -70, 26],
-        [172, -96, 0],
+        [
+          [14, -16, 13],
+          [78, -36, 20],
+          [136, -66, 23],
+          [172, -76, 19],
+        ],
+        [22, 1, 1.45],
       ],
-      ...(high
-        ? []
-        : [
-            [
-              [20, 2, 16],
-              [96, 6, 34],
-              [144, 36, 34],
-              [186, 34, 24],
-              [200, 18, 0],
-            ],
-            [
-              [70, 10, 14],
-              [130, 70, 32],
-              [138, 130, 36],
-              [168, 168, 30],
-              [160, 196, 0],
-            ],
-            [
-              [118, 96, 12],
-              [126, 168, 28],
-              [120, 220, 32],
-              [136, 262, 28],
-              [118, 288, 0],
-            ],
-          ]),
+      [
+        [
+          [20, 0, 13],
+          [84, 6, 20],
+          [142, -2, 23],
+          [182, 2, 19],
+        ],
+        [22, 1, 1.45],
+      ],
+      ...low([
+        [
+          [
+            [40, 14, 11],
+            [104, 46, 20],
+            [134, 96, 23],
+            [150, 138, 20],
+          ],
+          [22, -1, 1.45],
+        ],
+        [
+          [
+            [104, 64, 10],
+            [122, 136, 19],
+            [126, 196, 22],
+            [132, 232, 18],
+          ],
+          [20, -1, 1.45],
+        ],
+      ]),
     ];
-    runs
-      .map((q, i) => [q, i])
-      .reverse()
-      .forEach(([q, i]) => {
-        const m = jit(q);
-        put(b(i), strap(m.map(([x, y, w]) => [x + 3, y + 7, w * 0.92])), `mantle.${i}.b`);
-        put(a(i), strap(m), `mantle.${i}.a`);
-        // Split, pointed end like cut felt.
-        const e = m.at(-2);
-        const d = Math.atan2(m.at(-1)[1] - e[1], m.at(-1)[0] - e[0]);
-        put(
-          a(i),
-          {
-            polys: [-0.95, -0.1, 0.8].map((k) =>
-              move(
-                spline([
-                  [-6, -8, 1],
-                  [14, -9],
-                  [36, 0, 1],
-                  [14, 8],
-                  [-6, 8, 1],
-                ]),
-                e[0],
-                e[1],
-                1,
-                d + k,
-              ),
-            ),
-            veins: [-0.95, -0.1, 0.8].map((k) => move(mark([0, 0], [12, 0], [27, 0]), e[0], e[1], 1, d + k)),
-          },
-          `mantle.${i}.e`,
+    for (let i = runs.length - 1; i >= 0; i--) {
+      const [s, c] = runs[i];
+      const m = jit(s, 3);
+      const e = m.at(-1);
+      const p = m.at(-2);
+      const g = Math.atan2(e[1] - p[1], e[0] - p[0]);
+      const tail = spiral(e, g, ...c, 13);
+      const whole = [...m, ...tail.map(([x, y], k) => [x, y, e[2] * (1 - k / 13) ** 0.55 * 0.9 + 1.5])];
+      const under = whole.map(([x, y, w], k) => [x + 1, y + 6, k > whole.length - 7 ? 0 : w * 0.94]);
+      put(b(i), { polys: [limb(under, 8)], veins: [] }, `mantle.${i}.b`);
+      const line = (q, w, n) =>
+        limb(
+          whole.slice(0, n).map(([x, y, z], k, l) => {
+            const [x0, y0] = l[Math.max(0, k - 1)];
+            const [x1, y1] = l[Math.min(l.length - 1, k + 1)];
+            const d = Math.hypot(x1 - x0, y1 - y0) || 1;
+            return [x - ((y1 - y0) / d) * z * q, y + ((x1 - x0) / d) * z * q, k === 0 || k === n - 1 ? 0 : w];
+          }),
+          8,
         );
-      });
-  } else if (kind === 'feathers') {
-    const n = high ? 8 : 15;
-    for (let i = n - 1; i >= 0; i--) {
-      const k = i / (n - 1);
-      const g = -1.35 + k * (high ? 1.5 : 2.75);
-      const R = 118 + 40 * Math.sin(k * PI) + j(8);
-      const x = 26 + k * 30;
-      const y = -16 + k * 34;
-      const c = 0.3 + 0.25 * k;
-      const e = (q, o) => [x + R * q * Math.cos(g + o * c), y + R * q * Math.sin(g + o * c)];
+      const n = whole.length;
       put(
         a(i),
-        {
-          polys: [
-            limb(
-              [
-                [...e(0.1, 0), 7],
-                [...e(0.45, 0.2), 20],
-                [...e(0.8, 0.55), 21],
-                [...e(1.02, 1), 9],
-                [...e(1.0, 1.35), 0],
-              ],
-              9,
-            ),
+        { polys: [limb(whole, 8)], veins: [line(0.24, 1.7, n - 3), line(-0.2, 1.2, n - 6)] },
+        `mantle.${i}.a`,
+      );
+      // A leaf of each colour springs from where the scroll starts to curl.
+      const sprout = (dir, t, key) => {
+        const h = g + dir * 0.85;
+        const q = (d, w, o = 0) => [
+          e[0] + d * Math.cos(h + o) - 8 * Math.cos(g),
+          e[1] + d * Math.sin(h + o) - 8 * Math.sin(g),
+          w,
+        ];
+        put(
+          t,
+          foliage([q(0, 7), q(22, 19), q(46, 15, dir * 0.16)], [8, dir, 1], { lobes: 3, lean: dir }).leaf,
+          key,
+        );
+      };
+      sprout(-c[1], b(i), `mantle.${i}.m`);
+      sprout(c[1] * 0.2 - c[1] * 1.5, a(i), `mantle.${i}.l`);
+    }
+  } else if (kind === 'ribbons') {
+    // [the line of its upper edge, how far down the ribbon reaches from it]
+    const runs = [
+      [
+        [
+          [6, -38],
+          [48, -74],
+          [98, -84],
+          [118, -112],
+          [92, -128],
+          [96, -150],
+          [142, -150],
+          [172, -132],
+        ],
+        [7, 25],
+      ],
+      [
+        [
+          [12, -24],
+          [74, -44],
+          [134, -38],
+          [158, -66],
+          [134, -86],
+          [150, -104],
+          [198, -92],
+        ],
+        [4, 28],
+      ],
+      ...low([
+        [
+          [
+            [20, -6],
+            [92, -4],
+            [150, 20],
+            [184, 6],
+            [176, -20],
+            [204, -28],
+            [226, -4],
           ],
-          veins: [
-            limb(
-              [
-                [...e(0.12, 0), 0],
-                [...e(0.5, 0.22), 2.4],
-                [...e(0.95, 0.95), 0],
-              ],
-              9,
-            ),
+          [-3, 29],
+        ],
+        [
+          [
+            [24, 6],
+            [84, 34],
+            [112, 60],
+            [128, 104],
+            [162, 116],
+            [176, 92],
+            [200, 104],
+            [206, 140],
           ],
-        },
+          [-22, 19],
+        ],
+        [
+          [
+            [70, 70],
+            [104, 140],
+            [118, 200],
+            [148, 218],
+            [168, 198],
+            [188, 216],
+            [182, 250],
+          ],
+          [-24, 15],
+        ],
+      ]),
+    ];
+    for (let i = runs.length - 1; i >= 0; i--) {
+      const [line, v] = runs[i];
+      const parts = pennon(jit(line, 3), v);
+      // The lining lies behind the two runs it joins.
+      for (const face of [false, true])
+        parts.forEach((p, k) => {
+          if (p.face === face)
+            put(
+              face ? a(i) : b(i),
+              { polys: p.polys, veins: p.veins },
+              `mantle.${i}.${face ? 'a' : 'b'}${k}`,
+            );
+        });
+    }
+  } else if (kind === 'feathers') {
+    const n = high ? 8 : 14;
+    for (let i = n - 1; i >= 0; i--) {
+      const k = i / (n - 1);
+      const g = -1.38 + k * (high ? 1.5 : 2.7);
+      const L = 122 + 34 * Math.sin(k * PI) + j(7);
+      const x = 22 + k * 32;
+      const y = -18 + k * 36;
+      const e = (q, o, w) => [x + L * q * Math.cos(g + o), y + L * q * Math.sin(g + o), w];
+      put(
+        a(i),
+        plume([
+          e(0.08, 0, 7),
+          e(0.4, 0.03, 20),
+          e(0.74, 0.1, 27),
+          e(0.97, 0.24, 25),
+          e(1.06, 0.42, 17),
+          e(0.96, 0.54, 7),
+        ]),
         `mantle.${i}.a`,
       );
     }
   } else {
-    const fall = high ? 60 : 250;
-    const hem = Array.from({ length: 6 }, (_, i) => [172 - i * 13, fall + (i % 2 ? -16 : 8) + j(5), 1]);
+    // A cloak: it gathers at the helm, falls behind the shield and folds at the hem.
+    const fall = high ? 78 : 262;
+    const z = high ? 0.42 : 1;
+    // Each fold of the hem, and the point higher up that it hangs from.
+    const hem = [
+      [206, fall - 26],
+      [196, fall - 6],
+      [172, fall - 2],
+      [180, fall - 20],
+      [160, fall + 10],
+      [136, fall + 10],
+      [146, fall - 8],
+      [128, fall + 18],
+      [104, fall + 14],
+      [112, fall - 4],
+      [96, fall + 6],
+    ].map(([x, y]) => [x + j(2), y + j(2)]);
+    const top = (i) => {
+      const k = i / (hem.length - 1);
+      return [172 - 64 * k, (46 + 14 * k) * z];
+    };
+    const panel = (i, m) => {
+      const mid = (q) => {
+        const [x0, y0] = top(q);
+        const [x1, y1] = hem[q];
+        return [x0 + (x1 - x0) * 0.45 + 3, y0 + (y1 - y0) * 0.5];
+      };
+      return [
+        top(i),
+        mid(i),
+        hem[i],
+        ...(m > i + 1 ? [[(hem[i][0] + hem[m][0]) / 2, Math.max(hem[i][1], hem[m][1]) + 4]] : []),
+        hem[m],
+        mid(m),
+        top(m),
+      ];
+    };
+    const shade = (i, m) => {
+      const q = panel(i, m);
+      const o = q.length === 7 ? 1 : 0;
+      const at = (k) => {
+        const p = (u, v) => [u[0] + (v[0] - u[0]) * k, u[1] + (v[1] - u[1]) * k];
+        return [p(q[0], q[6 - 1 + o]), p(q[1], q[4 + o]), p(q[2], q[3 + o])];
+      };
+      return [0.35, 0.7].map((k) => {
+        const [A, B, C] = at(k);
+        return limb([
+          [...A, 0],
+          [...B, 2.2],
+          [C[0], C[1] - 16 * z, 0],
+        ]);
+      });
+    };
+    // The face of each fold, then the lining where the hem doubles back.
+
+    for (const [i, m] of [
+      [9, 10],
+      [6, 8],
+      [3, 5],
+      [0, 2],
+    ])
+      put('col', { polys: [panel(i, m)], veins: m > i + 1 ? shade(i, m) : [] }, `mantle.0.f${i}`);
+    for (const i of [2, 5, 8]) {
+      const [x, y] = hem[i];
+      put(
+        'met',
+        {
+          polys: [
+            spline(
+              [
+                [x - 2, y - 104 * z, 1],
+                [x + 7, y - 40 * z],
+                [x + 15, y - 15, 1],
+                [x + 2, y - 9],
+                [x - 9, y + 3, 1],
+                [x - 3, y - 44 * z],
+              ],
+              true,
+              6,
+            ),
+          ],
+          veins: [],
+        },
+        `mantle.0.b${i}`,
+      );
+    }
+    // The gathered part over the shoulder, and its turned edge.
+    const over = [
+      [2, -44],
+      [40, -58],
+      [96, -56],
+      [146, -32 * z - 4],
+      [180, 18 * z],
+      [186, 66 * z],
+      [172, 52 * z, 1],
+      [158, 68 * z],
+      [146, 54 * z, 1],
+      [132, 70 * z],
+      [122, 56 * z, 1],
+      [110, 72 * z],
+      [104, 44 * z],
+      [72, 14],
+      [34, 2],
+      [4, 4],
+    ];
+    const folds = [
+      [
+        [22, -42],
+        [104, -38],
+        [156, 44 * z],
+      ],
+      [
+        [18, -30],
+        [92, -18],
+        [134, 48 * z],
+      ],
+      [
+        [16, -18],
+        [78, -2],
+        [112, 46 * z],
+      ],
+      [
+        [50, -50],
+        [134, -28],
+        [172, 42 * z],
+      ],
+    ].map((q) => limb(q.map(([x, y], i) => [x, y, i === 1 ? 3 : 0])));
+    put('col', { polys: [spline(over, true, 6)], veins: folds }, 'mantle.0.a');
     put(
       'met',
       {
         polys: [
-          spline([
-            [4, -36],
-            [70, -40],
-            [128, -18],
-            [150, 40 * (high ? 0.4 : 1)],
-            [150, fall * 0.55],
-            [172, fall, 1],
-            ...hem.slice(1),
-            [96, fall * 0.5],
-            [80, 20],
-            [10, 10],
-          ]),
+          spline(
+            [
+              [20, 0],
+              [70, 8],
+              [106, 40 * z],
+              [112, 76 * z, 1],
+              [98, 50 * z],
+              [66, 22 * z + 2],
+              [22, 10],
+            ],
+            true,
+            6,
+          ),
         ],
         veins: [],
       },
-      'mantle.0.b',
+      'mantle.0.t',
     );
-    put(
-      'col',
-      {
-        polys: [
-          spline([
-            [4, -40],
-            [74, -52],
-            [142, -28],
-            [170, 30 * (high ? 0.4 : 1)],
-            [166, fall * 0.55],
-            [190, fall - 10, 1],
-            [170, fall - 22],
-            [158, fall + 2, 1],
-            [146, fall - 24],
-            [128, fall * 0.55],
-            [118, 34],
-            [60, 6],
-            [10, 4],
-          ]),
-        ],
-        veins: [
-          [
-            [40, -38],
-            [112, 4],
-            [136, fall * 0.6],
+    // A cord and tassel hold it back.
+    if (!high) {
+      put(
+        'met',
+        {
+          polys: [
+            limb(
+              [
+                [104, 62, 5],
+                [130, 84, 6],
+                [160, 82, 6],
+                [184, 62, 5],
+              ],
+              8,
+            ),
           ],
-          [
-            [70, -44],
-            [142, 10],
-            [154, fall * 0.7],
+          veins: [],
+        },
+        'mantle.0.c',
+      );
+      put(
+        'met',
+        {
+          polys: [
+            spline(
+              [
+                [178, 60],
+                [190, 56],
+                [194, 66],
+                [199, 104, 1],
+                [191, 100],
+                [186, 108, 1],
+                [180, 101],
+                [172, 106, 1],
+              ],
+              true,
+              5,
+            ),
           ],
-          [
-            [30, -22],
-            [92, 4],
-            [122, fall * 0.42],
+          veins: [
+            limb([
+              [176, 70, 0],
+              [185, 72, 2.4],
+              [194, 69, 0],
+            ]),
+            limb([
+              [184, 76, 0],
+              [185, 88, 1.4],
+              [185, 100, 0],
+            ]),
           ],
-        ].map((q) => limb(q.map(([x, y], i) => [x, y, i === 1 ? 3.4 : 0]))),
-      },
-      'mantle.0.a',
-    );
+        },
+        'mantle.0.k',
+      );
+    }
   }
   return out;
 }

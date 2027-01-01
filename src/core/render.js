@@ -112,18 +112,36 @@ function simple(coat, poly, P, K) {
     );
   };
   out.push(paintField(field, true));
-  /** Draw with the field's own colours swapped. */
-  const cc = (shape) => {
+  /**
+   * Draw inside a mask with the field's own colours swapped. `ink` turns each
+   * tincture into the colour to use, for lines and marks that lie on the shape.
+   */
+  const cc = (shape, ink) => {
     const mask = P.def(
       `m${P.count++}`,
       (id) =>
         `<mask id="${id}" maskUnits="userSpaceOnUse" x="${f(R.x)}" y="${f(R.y)}" width="${f(R.w)}" height="${f(R.h)}"><g fill="#fff">${shape}</g></mask>`,
     );
-    return `<g mask="${mask}" pointer-events="none">${paintField({ ...field, t: swap(field.t ?? []) })}</g>`;
+    const F = { ...field, t: swap(field.t ?? []) };
+    if (!ink) return `<g mask="${mask}" pointer-events="none">${paintField(F)}</g>`;
+    const T = fieldTinctures(F);
+    const areas = fieldPieces(F, R).map(
+      ([polys, i]) => `<path d="${toPath(polys.map((p) => wind(p)))}" fill="${ink(T[i])}"/>`,
+    );
+    return `<g mask="${mask}" pointer-events="none"><path d="${whole}" fill="${ink(T[0])}"/>${areas.join('')}</g>`;
   };
   const canSwap = field.type === 'division' || field.type === 'variation';
   const place = (g, slots, bg, key) =>
-    slots.length && out.push(charges(g, slots, P, { bg, cc: canSwap ? cc : null, key: K + key, S: R.S }));
+    slots.length &&
+    out.push(
+      charges(g, slots, P, {
+        bg,
+        cc: canSwap ? cc : null,
+        soft: canSwap && P.softIn(R),
+        key: K + key,
+        S: R.S,
+      }),
+    );
 
   if (field.type === 'semy') place({ charge: field.charge, t: field.ct }, scatter(Q), field.t, 'semy');
   const band = (item, geo, layer, key) => {
@@ -157,7 +175,7 @@ function simple(coat, poly, P, K) {
       out.push(
         P.styleId === 'relief'
           ? `<path d="${d}" fill="${P.fill('or', layer)}"/>`
-          : `${cc(`<path d="${d}"/>`)}${P.pick ? `<path d="${d}" fill="#000" fill-opacity="0"${P.tag(K + key)}/>` : ''}`,
+          : `${swapped(P, cc, { soft: P.softIn(R), body: `<path d="${d}"/>`, strokes: pathOf(P.strokesFor(geo.polys.map((p) => wind(p)))) })}${P.pick ? `<path d="${d}" fill="#000" fill-opacity="0"${P.tag(K + key)}/>` : ''}`,
       );
     } else out.push(P.shape(K + key, geo.polys, t, { layer }));
   };
@@ -173,6 +191,30 @@ function simple(coat, poly, P, K) {
     if (e.on) place(e.on, geo.slots(e.on.n), e.t, `edge.${i}.on`);
   });
   return out.join('');
+}
+/** A path for a mask, or nothing if there is nothing to draw. */
+const pathOf = (d) => (d ? `<path d="${d}"/>` : '');
+/**
+ * A shape in the field's colours swapped over. Every line, highlight and inner
+ * mark is drawn in the shade that suits the colour under it, so none of them is
+ * lost where the shape turns dark. `k` is the scale the shape is drawn at.
+ */
+function swapped(P, cc, { body, strokes = '', detail = '', accent = '', k = 1, soft = P.softly }) {
+  const l = P.line('sable');
+  const lined = (w, what = body) =>
+    `<g fill="none" stroke="#fff" stroke-width="${f(w / k)}" stroke-linejoin="round">${what}</g>`;
+  // The outline goes underneath, so the edges of overlapping parts stay hidden.
+  const under = l ? cc(lined(l.w), (t) => P.line(t).c) : '';
+  const plain = P.two || P.style.hatch;
+  const over = [
+    cc(body),
+    strokes && cc(strokes, (t) => P.scratch(t)),
+    accent && !plain && cc(accent, (t) => mix(P.base(t), P.rim(t) ? '#ffffff' : '#14121c', 0.22)),
+    detail && cc(detail, (t) => P.shade(t)),
+  ]
+    .filter(Boolean)
+    .join('');
+  return under + (soft ? `<g${soft}>${over}</g>` : over);
 }
 /** A single tincture to stand in for "counterchanged". */
 const solid = (t, field) => (t === 'counterchanged' ? [field.t].flat().at(-1) : t);
@@ -196,7 +238,7 @@ function fitted(g, Q, margin) {
 }
 
 /** Repeated charges share one <path> definition through <use>. */
-function charges(g, slots, P, { bg, cc, key = 'charge', S = 200 } = {}) {
+function charges(g, slots, P, { bg, cc, soft, key = 'charge', S = 200 } = {}) {
   const c = CHARGES[g.charge];
   const id = (k, d) => P.def(`${k}-${c.id}`, (i) => `<path id="${i}" d="${d}"/>`).slice(4, -1);
   const N = P.nudge?.[key];
@@ -231,33 +273,35 @@ function charges(g, slots, P, { bg, cc, key = 'charge', S = 200 } = {}) {
   const own = (i) => P.over(`${key}.${i}`, null);
   const any = slots.some((_, i) => own(i));
   if (g.t === 'counterchanged' && cc && !any) {
-    const l = P.line('sable');
     // Claws, beaks and the like are swapped along with the rest.
     const whole = use(main) + (acc ? use(acc) : '');
-    // The outline goes underneath, so the edges of overlapping parts stay hidden.
-    if (l && !relief)
+    const marks = P.style.lines && P.chargeStrokes(c, k);
+    if (relief) out.push(`<g fill="${P.fill('or', 'charge')}">${whole}</g>`);
+    else
       out.push(
-        `<g fill="none" stroke="${P.two ? '#8a8a8a' : P.outer}" stroke-width="${f((l.w * 1.4) / k)}" stroke-linejoin="round" pointer-events="none">${whole}</g>`,
+        swapped(P, cc, {
+          soft,
+          body: whole,
+          strokes: marks ? use(id(`h-${f(k)}`, marks)) : '',
+          detail: det ? use(det) : '',
+          accent: acc ? use(acc) : '',
+          k,
+        }),
       );
-    out.push(relief ? `<g fill="${P.fill('or', 'charge')}">${whole}</g>` : cc(whole));
     if (P.pick) out.push(`<g fill="#000" fill-opacity="0">${use(main, (i) => P.tag(`${key}.${i}`, S))}</g>`);
-    if (acc && !relief)
-      out.push(
-        `<g fill="${P.two || P.style.hatch ? '#77777a' : '#14121c'}" fill-opacity=".22" pointer-events="none">${use(acc)}</g>`,
-      );
-    if (det)
-      out.push(
-        relief
-          ? `<g fill="${P.shade('or')}">${use(det)}</g>`
-          : `<g fill="${P.two || P.style.hatch ? '#77777a' : '#14121c'}" fill-opacity=".5" pointer-events="none">${use(det)}</g>`,
-      );
+    if (relief && det) out.push(`<g fill="${P.shade('or')}">${use(det)}</g>`);
     return out.join('');
   }
   const t0 = g.t === 'counterchanged' ? 'argent' : g.t;
   const t = (i) => own(i) ?? t0;
+  // A dark symbol on a partly dark field needs a pale outline to stand clear of it.
+  const darkly = [bg].flat().some((q) => q && q !== 'counterchanged' && P.rim(q));
   const body = [];
   body.push(
-    use(main, (i) => ` fill="${P.fill(t(i), 'charge', k)}"${P.stroke(t(i), k)}${P.tag(`${key}.${i}`, S)}`),
+    use(
+      main,
+      (i) => ` fill="${P.fill(t(i), 'charge', k)}"${P.stroke(t(i), k, darkly)}${P.tag(`${key}.${i}`, S)}`,
+    ),
   );
   if (P.style.lines) {
     const h = P.chargeStrokes(c, k);
@@ -1292,7 +1336,16 @@ const FORM = {
     );
     if (Q.top === 'on')
       out.push(scroll(D.name, Q.ribbon, 0, Math.min(ext[1], cap - ch) - 18, 330, 38, -26, P, 'banner', ext));
-    return { w: ext[2], h: ext[3], pad: 10, l: -ext[0], t: -ext[1], keep: true, art: out.join('') };
+    // Where the parts are, so that a picture can show one of them close up.
+    const spots = {
+      helm: [-84, hy - 104, 168, 168],
+      crown: [-84, cap - ch - 50, 168, 168],
+      crest: [-130, cap - ch - 112, 260, 200],
+      shield: [-130, top - 30, 260, 290],
+      stand: [-245, foot - 130, 490, 180],
+      ribbon: [-215, foot + 2, 430, 104],
+    };
+    return { w: ext[2], h: ext[3], pad: 10, l: -ext[0], t: -ext[1], keep: true, spots, art: out.join('') };
   },
 };
 /** The point a share t, 0 to 1, of the way round an outline. */
@@ -1409,6 +1462,7 @@ let serial = 0;
  *   layers   extra symbols and words; nudge moves or scales charge groups
  *   tune     { line, shade, texture } strengths, 1 is normal
  *   ground   '#hex' or 'auto' paints a backing
+ *   focus    shows one part of the full arms close up: helm, crown, crest, ...
  *   pick     adds data-k keys, so elements can be found by clicking
  * `face` drops outer furniture and shading so the art can skin a 3D model;
  * `pass` ("relief" or "metal") renders the matching material map instead.
@@ -1492,8 +1546,10 @@ export function render(design, options = {}) {
     t += B.m;
     b += B.m;
   }
-  const W = out.w + l + r;
-  const H = out.h + t + b;
+  const spot = Object.hasOwn(out.spots ?? {}, options.focus) ? out.spots[options.focus] : null;
+  if (spot) [l, t] = [-spot[0], -spot[1]];
+  const W = spot ? spot[2] : out.w + l + r;
+  const H = spot ? spot[3] : out.h + t + b;
   const back = ground === 'auto' ? P.ground : ground;
   const size = width ? ` width="${Math.round(width)}" height="${Math.round((width * H) / W)}"` : '';
   const title = pass ? '' : `<title>${esc(design.name)}</title><desc>${esc(design.blazon)}</desc>`;

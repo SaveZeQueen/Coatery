@@ -87,7 +87,7 @@ const titled = (label, term) => (term ? h('span.lab', {}, label, info(term)) : l
 
 let n = 0;
 /** One labelled row. The control gets a stable id so focus survives a redraw. */
-const row = (label, control, hint, after, term) => {
+export const row = (label, control, hint, after, term) => {
   control.id ||= `c${n++}`;
   const id = `${control.id}-hint`;
   if (hint) control.setAttribute('aria-describedby', id);
@@ -395,7 +395,11 @@ export const symbolButton = (id, label, value, onclick, term) =>
     h(
       'button.symbol',
       { type: 'button', id: `y-${id}`, onclick, 'aria-describedby': `l-${id}` },
-      CHARGES[value] ? glyph(value) : null,
+      CHARGES[value]
+        ? glyph(value)
+        : value === 'Any' || value === 'Auto'
+          ? h('span.pic', {}, icon('dice'))
+          : null,
       h('span', {}, CHARGES[value] ? chargeName(value) : value || 'Choose'),
     ),
   );

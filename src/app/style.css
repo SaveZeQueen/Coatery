@@ -1129,6 +1129,135 @@ input.hue::-moz-range-thumb {
   width: auto;
 }
 
+/* Menus with pictures: the button in a row, and the tiles in the dialog. */
+.choice {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  min-width: 0;
+  min-height: 44px;
+  padding: 3px 7px 3px 5px;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  background: var(--field);
+  text-align: left;
+}
+.choice:hover:not(:disabled) {
+  border-color: var(--edge);
+}
+.choice.set {
+  border-color: var(--accent);
+  background: color-mix(in srgb, var(--accent) 14%, var(--field));
+}
+.choice .said {
+  flex: 1;
+  min-width: 0;
+  line-height: 1.15;
+}
+.choice > .i {
+  flex: none;
+  width: 14px;
+  height: 14px;
+  color: var(--ink-2);
+}
+.pic {
+  display: grid;
+  place-items: center;
+  color: var(--ink-2);
+}
+.pic img {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
+.pic img:not([src]) {
+  visibility: hidden;
+}
+.choice .pic,
+.symbol .pic {
+  flex: none;
+  width: 36px;
+  height: 36px;
+}
+.looks h3 {
+  margin: 16px 0 8px;
+}
+.look-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(132px, 1fr));
+  gap: 10px;
+}
+.wide-looks .look-grid {
+  grid-template-columns: repeat(auto-fill, minmax(240px, 1fr));
+}
+.look-grid button {
+  display: grid;
+  gap: 8px;
+  align-content: start;
+  padding: 12px 8px 10px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: var(--raised);
+  text-align: center;
+  line-height: 1.15;
+}
+.look-grid button:hover {
+  border-color: var(--edge);
+  background: var(--hover);
+}
+.look-grid button[aria-pressed='true'] {
+  border-color: var(--accent);
+  box-shadow: inset 0 0 0 1px var(--accent);
+  background: color-mix(in srgb, var(--accent) 16%, var(--raised));
+}
+.look-grid .pic {
+  height: 118px;
+}
+.look-grid .pic img {
+  height: 118px;
+}
+.look-grid .pic.none .i {
+  width: 34px;
+  height: 34px;
+}
+/* The spinner waits for the picture, as on the cards in Explore. */
+.look-grid .pic:has(img:not([src]))::after {
+  content: '';
+  grid-area: 1 / 1;
+  width: 24px;
+  height: 24px;
+  border: 2px solid var(--edge);
+  border-top-color: var(--accent);
+  border-radius: 50%;
+  animation: spin 0.8s linear infinite;
+}
+.look-grid .pic img {
+  grid-area: 1 / 1;
+}
+dialog.sheet.snug {
+  height: fit-content;
+  max-height: min(760px, calc(100dvh - 24px));
+}
+.ball {
+  width: 84px;
+  height: 84px;
+  border-radius: 50%;
+}
+.choice .ball {
+  width: 28px;
+  height: 28px;
+}
+.letters {
+  font-size: 2.6rem;
+  font-style: normal;
+  line-height: 1;
+  color: var(--ink);
+}
+.choice .letters {
+  font-size: 1.15rem;
+}
+
 /* Virtual lists: cells are placed by script. */
 .virtual {
   position: relative;
@@ -1564,6 +1693,17 @@ img:not([src]) {
 .page-tools > input,
 .page-tools > select {
   min-height: 40px;
+}
+.page-tools > .row {
+  display: flex;
+  gap: 10px;
+  margin: 0;
+}
+.page-tools > .row .choice {
+  width: 176px;
+}
+.labelled > span {
+  color: var(--ink-2);
 }
 .inline {
   display: flex;

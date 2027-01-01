@@ -39,8 +39,8 @@ That's all it takes. It shows up in the generator, the symbol picker, the filter
 
 ## Using the site
 
-- **Create** is the editor. The space bar rolls new arms. Pick a part of the drawing to recolour or drag it, or use the fill tool to paint areas. Every colour opens a picker with any shade you like and the heraldic colours by name. The (i) buttons explain what each part is. Ctrl+Z undoes.
-- **Explore** shows new coats in batches, up to 480 in a set. Filter by symbol, theme, pattern, colours and more. Switch it to **Historic arms** to see 36 real ones, such as England, Habsburg and Denmark, drawn from their blazons. Some are simplified: a few details of the originals are not in the library yet.
+- **Create** is the editor. The space bar rolls new arms. Pick a part of the drawing to recolour or drag it, or use the fill tool to paint areas. Helms, mantling, bands, line types and the rest open a menu of pictures that shows your own arms with each choice. Every colour opens a picker with any shade you like and the heraldic colours by name. The (i) buttons explain what each part is. Ctrl+Z undoes.
+- **Explore** shows new coats in batches, up to 480 in a set. Open **Filters** to pick a symbol, theme, pattern, colours and more. Switch it to **Historic arms** to see 36 real ones, such as England, Habsburg and Denmark, drawn from their blazons. Some are simplified: a few details of the originals are not in the library yet.
 - **Library** keeps the coats you save. They live in your browser only, so save a backup now and then. Clearing the site's data removes them.
 - **Share** gives you a link or a short code that brings back exactly the same coat, edits included. A plain seed works too. Fonts you upload are not included.
 - **Export** saves SVG, PNG up to 4096 pixels, a GLB model, or a picture of the 3D view.

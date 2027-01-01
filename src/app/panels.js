@@ -63,6 +63,8 @@ import {
   section,
   toast,
 } from './ui.js';
+import { choice } from './chooser.js';
+import { example, finishBall, coatBall, lightBall } from './samples.js';
 import { useFont, addFont, dropFont } from './fonts.js';
 import { plate, sizeFor } from './press.js';
 import { fonts } from './library.js';
@@ -116,39 +118,72 @@ const prefix = (coat) => {
   if (coat.type === 'simple') return '';
   return editing.part === 2 && coat.over ? 'over.' : `p${Math.min(1, editing.part)}.`;
 };
+/** Set while an edit is only being tried out, for the pictures in a menu. */
+let trial = null;
+/**
+ * The picture for each choice in a menu that edits the coat: the arms as they
+ * would be if run(value) were called.
+ */
+const tried = (run) => (v) => {
+  trial = {};
+  try {
+    run(v);
+    if (!trial.coat) return null;
+    const look = { ...app.look('shield'), fills: trial.fills, ground: '' };
+    const { seed, name, motto } = app.design();
+    return {
+      key: JSON.stringify([trial, look, seed]),
+      job: { design: { seed, name, motto, blazon: '', coat: trial.coat }, look },
+    };
+  } finally {
+    trial = null;
+  }
+};
+/** A menu that edits the coat, with a picture of what each choice would do. */
+const part = (id, label, list, value, run, options) =>
+  choice(id, label, list, value, run, { ...options, draw: tried(run) });
+/** A second coat to combine with this one. It stays the same until it is used. */
+let spare;
+const partner = (used) => {
+  const c = (spare ??= app.another());
+  if (used) spare = null;
+  return structuredClone(c);
+};
 /**
  * Change the coat itself. The result is stored as a blazon. `paint` may hold a
  * colour of the user's own for one part, as [key, colour].
  */
 function edit(change, paint) {
   const coat = structuredClone(app.design().coat);
-  const part =
+  let fills = { ...state.fills };
+  const one =
     coat.type === 'simple'
       ? coat
       : editing.part === 2 && coat.over
         ? coat.over
         : coat.parts[Math.min(1, editing.part)];
-  const before = tints(part);
+  const before = tints(one);
   const type = coat.type;
-  change(part, coat);
+  change(one, coat);
   // Areas have other names once arms are combined, so painted areas start afresh.
   if (coat.type !== type) {
-    state.fills = {};
-    state.nudge = {};
+    fills = {};
+    if (!trial) state.nudge = {};
   }
   // A newly chosen colour replaces any paint poured over that area.
   const pre = prefix(coat);
-  const after = coat.type === type ? tints(part) : before;
+  const after = coat.type === type ? tints(one) : before;
   for (const k of Object.keys({ ...before, ...after }))
     if (before[k] !== after[k])
-      for (const q of Object.keys(state.fills))
-        if (q === pre + k || q.startsWith(`${pre}${k}.`)) delete state.fills[q];
+      for (const q of Object.keys(fills)) if (q === pre + k || q.startsWith(`${pre}${k}.`)) delete fills[q];
   if (paint) {
     const [key, hex] = paint;
-    for (const k of Object.keys(state.fills))
-      if (k === key || new RegExp(`^${key.replaceAll('.', '\\.')}\\.\\d+$`).test(k)) delete state.fills[k];
-    if (hex) state.fills[key] = hex;
+    for (const k of Object.keys(fills))
+      if (k === key || new RegExp(`^${key.replaceAll('.', '\\.')}\\.\\d+$`).test(k)) delete fills[k];
+    if (hex) fills[key] = hex;
   }
+  if (trial) return Object.assign(trial, { coat, fills });
+  state.fills = fills;
   // Editing keeps the name you see, even when the main symbol changes.
   state.name ||= app.design().name;
   state.motto ||= app.design().motto;
@@ -179,9 +214,16 @@ function tone(id, label, key, list, t, apply, { not = [], term } = {}) {
 }
 /** The first tincture in a list that is not a fur. */
 const contrast = (list) => list.find((t) => !TINCTURES[t].fur) ?? 'or';
+/** A tincture for something new on the field: not in it already, and by the rule. */
+function standout(bgs) {
+  const metal = (t) => TINCTURES[t]?.cls === 'metal';
+  const all = ['gules', 'azure', 'sable', 'vert'];
+  const list = bgs.every(metal) ? all : bgs.some(metal) ? [...all, 'argent', 'or'] : ['or', 'argent'];
+  return list.find((t) => !bgs.includes(t)) ?? list[0];
+}
 /** Controls for one group of symbols: which, how many, colour and arrangement. */
 function groupBox(id, title, key, g, bgs, apply, { counts = 12, cc = false, arrange = false } = {}) {
-  const other = TINCTURES[bgs[0]]?.cls === 'metal' ? 'gules' : 'or';
+  const other = standout(bgs);
   if (!g)
     return h(
       'button.add',
@@ -203,7 +245,7 @@ function groupBox(id, title, key, g, bgs, apply, { counts = 12, cc = false, arra
       const c = await pickSymbol({ value: g.charge });
       if (c) apply({ ...g, charge: c });
     }),
-    select(
+    part(
       `${id}-n`,
       'How many',
       Array.from({ length: counts }, (_, i) => [String(i + 1), String(i + 1)]),
@@ -216,7 +258,7 @@ function groupBox(id, title, key, g, bgs, apply, { counts = 12, cc = false, arra
       { any: null },
     ),
     arrange && g.n > 1
-      ? select(
+      ? part(
           `${id}-a`,
           'Set',
           [
@@ -314,16 +356,16 @@ function arms() {
   const design = app.design();
   const coat = design.coat;
   const multi = coat.type !== 'simple';
-  const part = !multi
+  const one = !multi
     ? coat
     : editing.part === 2 && coat.over
       ? coat.over
       : coat.parts[Math.min(1, editing.part)];
-  const F = part.field;
+  const F = one.field;
   const bgs = F.type === 'plain' || F.type === 'semy' ? [F.t] : F.t;
   const cc = (F.type === 'division' || F.type === 'variation') && F.t.length === 2;
   const lineOf = (id, value, on) =>
-    select(
+    part(
       id,
       'Line',
       Object.keys(LINES).map((l) => [l, cap(l)]),
@@ -382,7 +424,7 @@ function arms() {
     lawfulness(coat),
     section(
       ['Field', 'field'],
-      select(
+      part(
         'kind',
         'Pattern',
         [
@@ -426,7 +468,7 @@ function arms() {
         { any: null },
       ),
       F.type === 'variation' && F.n
-        ? select(
+        ? part(
             'pieces',
             'Pieces',
             [4, 6, 8, 10, 12].map((n) => [String(n), String(n)]),
@@ -508,17 +550,17 @@ function arms() {
     ),
     section(
       ['Band', 'band'],
-      select(
+      part(
         'ord',
         'Shape',
         named(ORDINARIES),
-        part.ordinary?.kind,
+        one.ordinary?.kind,
         (v) =>
           edit((c) => {
             c.ordinary = v
               ? {
                   on: null,
-                  t: TINCTURES[bgs[0]].cls === 'metal' ? 'gules' : 'or',
+                  t: standout(bgs),
                   ...c.ordinary,
                   kind: v,
                   line: ORDINARIES[v].line ? (c.ordinary?.line ?? 'straight') : 'straight',
@@ -529,9 +571,9 @@ function arms() {
           }),
         { any: 'None' },
       ),
-      part.ordinary && [
-        ORDINARIES[part.ordinary.kind].line &&
-          lineOf('oline', part.ordinary.line, (v) =>
+      one.ordinary && [
+        ORDINARIES[one.ordinary.kind].line &&
+          lineOf('oline', one.ordinary.line, (v) =>
             edit((c) => {
               c.ordinary.line = v;
             }),
@@ -541,20 +583,20 @@ function arms() {
           'Colour',
           'ordinary',
           cc ? [...SOLIDS, 'counterchanged'] : SOLIDS,
-          part.ordinary.t,
+          one.ordinary.t,
           (t, paint) =>
             edit((c) => {
               c.ordinary.t = t;
             }, paint),
           { not: bgs },
         ),
-        ORDINARIES[part.ordinary.kind].on.length > 0 &&
+        ORDINARIES[one.ordinary.kind].on.length > 0 &&
           groupBox(
             'on',
             'Add symbols on the band',
             'on',
-            part.ordinary.on,
-            [part.ordinary.t],
+            one.ordinary.on,
+            [one.ordinary.t],
             (g, paint) =>
               edit((c) => {
                 c.ordinary.on = g;
@@ -564,27 +606,27 @@ function arms() {
       ],
     ),
     section(
-      [part.ordinary ? 'Symbols beside the band' : 'Symbols', 'symbol'],
+      [one.ordinary ? 'Symbols beside the band' : 'Symbols', 'symbol'],
       groupBox(
         'charges',
         'Add symbols',
         'charges',
-        part.charges,
+        one.charges,
         bgs,
         (g, paint) =>
           edit((c) => {
             c.charges = g;
           }, paint),
-        { cc, arrange: !part.ordinary },
+        { cc, arrange: !one.ordinary },
       ),
     ),
     section(
       ['Edges', 'edge'],
-      part.edges.map((e, i) =>
+      one.edges.map((e, i) =>
         h(
           'div.group',
           {},
-          select(
+          part(
             `edge${i}`,
             'Shape',
             named(PERIPHERALS),
@@ -635,7 +677,7 @@ function arms() {
             ),
         ),
       ),
-      part.edges.length < 3 &&
+      one.edges.length < 3 &&
         h(
           'button.add',
           {
@@ -658,7 +700,7 @@ function arms() {
     ),
     section(
       ['Combine arms', 'combine'],
-      select(
+      part(
         'marsh',
         'Layout',
         [
@@ -670,7 +712,7 @@ function arms() {
         (v) =>
           edit((_, c) => {
             const first = multi ? c.parts[0] : structuredClone(c);
-            const second = multi ? c.parts[1] : app.another();
+            const second = multi ? c.parts[1] : partner(!trial);
             for (const k of Object.keys(c)) delete c[k];
             Object.assign(c, v === 'simple' ? first : { type: v, parts: [first, second] });
             editing.part = 0;
@@ -685,7 +727,7 @@ function arms() {
             onclick: () =>
               edit((_, c) => {
                 if (c.over) delete c.over;
-                else c.over = app.another();
+                else c.over = partner(true);
               }),
           },
           icon(coat.over ? 'minus' : 'plus'),
@@ -719,7 +761,7 @@ export function grammarFields(values, own, set, pal, pre) {
       'Overall',
       'layers',
       [
-        select(
+        choice(
           `${pre}complexity`,
           'Richness',
           [
@@ -731,9 +773,9 @@ export function grammarFields(values, own, set, pal, pre) {
           ],
           values.complexity,
           lock('complexity'),
-          { term: 'richness' },
+          { draw: example('complexity', own), term: 'richness' },
         ),
-        select(
+        choice(
           `${pre}marshal`,
           'Layout',
           [
@@ -743,7 +785,7 @@ export function grammarFields(values, own, set, pal, pre) {
           ],
           values.marshal,
           lock('marshal'),
-          { term: 'combine' },
+          { draw: example('marshal', own), term: 'combine' },
         ),
       ],
     ],
@@ -751,7 +793,7 @@ export function grammarFields(values, own, set, pal, pre) {
       'Symbols',
       'star',
       [
-        select(
+        choice(
           `${pre}theme`,
           'Theme',
           THEMES.map((t) => [
@@ -761,15 +803,15 @@ export function grammarFields(values, own, set, pal, pre) {
           ]),
           values.theme,
           lock('theme'),
-          { term: 'theme' },
+          { draw: example('theme', own), term: 'theme' },
         ),
-        select(
+        choice(
           `${pre}count`,
           'How many',
           Array.from({ length: 10 }, (_, i) => [String(i + 1), String(i + 1)]),
           values.count,
           lock('count'),
-          { term: 'count' },
+          { draw: example('count', own), term: 'count' },
         ),
         symbolButton(
           `${pre}charge`,
@@ -787,7 +829,7 @@ export function grammarFields(values, own, set, pal, pre) {
       'Shield',
       'arms',
       [
-        select(
+        choice(
           `${pre}field`,
           'Field',
           [
@@ -797,25 +839,26 @@ export function grammarFields(values, own, set, pal, pre) {
           ],
           values.field,
           lock('field'),
-          { term: 'field' },
+          { draw: example('field', own), term: 'field' },
         ),
-        select(
+        choice(
           `${pre}ordinary`,
           'Band',
           [['none', 'None'], ...named(ORDINARIES)],
           values.ordinary,
           lock('ordinary'),
-          { term: 'band' },
+          { draw: example('ordinary', own), term: 'band' },
         ),
-        select(
+        choice(
           `${pre}line`,
           'Line',
           Object.keys(LINES).map((l) => [l, cap(l)]),
           values.line,
           lock('line'),
-          { term: 'line' },
+          { draw: example('line', own), term: 'line' },
         ),
-        select(`${pre}edge`, 'Edge', [['none', 'None'], ...named(PERIPHERALS)], values.edge, lock('edge'), {
+        choice(`${pre}edge`, 'Edge', [['none', 'None'], ...named(PERIPHERALS)], values.edge, lock('edge'), {
+          draw: example('edge', own),
           term: 'edge',
         }),
       ],
@@ -1036,7 +1079,7 @@ function style() {
     LAYOUTS[state.form] &&
       section(
         'Layout',
-        select(
+        choice(
           'layout',
           FORM_NAMES[state.form],
           named(Object.fromEntries(Object.entries(LAYOUTS[state.form]).map(([k, v]) => [k, { name: v }]))),
@@ -1046,7 +1089,17 @@ function style() {
             else delete state.layouts[state.form];
             app.save();
           },
-          { any: 'Auto' },
+          {
+            any: 'Auto',
+            draw: (v) => {
+              const look = { ...app.look(), ground: '' };
+              look.parts = { ...look.parts, layout: v || undefined };
+              return {
+                key: JSON.stringify([d.blazon, d.name, d.motto, d.seed, look]),
+                job: { design: d, look },
+              };
+            },
+          },
         ),
       ),
     section(
@@ -1233,6 +1286,17 @@ function colours() {
 }
 
 // ---- Dressing ----
+/** The parts that are shown close up in their menus. */
+const NEAR = {
+  helm: 'helm',
+  crown: 'crown',
+  flank: 'crest',
+  frame: 'shield',
+  stand: 'stand',
+  ribbon: 'ribbon',
+};
+/** The parts that are shown without the mantling behind them. */
+const CLEAR = new Set(['helm', 'crown', 'flank']);
 function dressing() {
   const d = app.design();
   const P = state.parts;
@@ -1244,9 +1308,27 @@ function dressing() {
     else P[k] = v;
     app.save();
   };
-  const part = (k, name, table, term) =>
-    select(`p-${k}`, name, named(table), P[k], put(k), {
+  /** The picture of a part: these arms with that part changed, close up where it is small. */
+  const wearing =
+    (k, on = form) =>
+    (v) => {
+      const parts = { ...P, [k]: v };
+      if (!v) delete parts[k];
+      // Without the mantling behind them, small parts are easier to tell apart.
+      if (CLEAR.has(k)) parts.mantle = 'none';
+      const look = {
+        ...app.look(on),
+        parts: { ...parts, layout: state.layouts[on] },
+        ground: '',
+        focus: NEAR[k],
+      };
+      return { key: JSON.stringify([d.blazon, d.name, d.motto, d.seed, look]), job: { design: d, look } };
+    };
+  const worn = (k, name, table, term) =>
+    choice(`p-${k}`, name, named(table), P[k], put(k), {
       term,
+      draw: wearing(k),
+      wide: k === 'ribbon' || k === 'stand',
       any: `Auto: ${(table[got[k]]?.name ?? 'none').toLowerCase()}`,
     });
   const symbol = (k, name, title, term, filter) =>
@@ -1260,19 +1342,20 @@ function dressing() {
       },
       term,
     );
-  const frames = select('p-frame', 'Frame', named(FRAMES), P.frame, put('frame'), {
+  const frames = choice('p-frame', 'Frame', named(FRAMES), P.frame, put('frame'), {
+    draw: wearing('frame'),
     any: all ? `Auto: ${FRAMES[got.frame].name.toLowerCase()}` : 'None',
   });
   const plants = section(
     ['Border and vines', 'border'],
     h('p.hint', {}, 'Vines, knotwork and frames that run round the whole piece.'),
-    select(
+    choice(
       'p-border',
       'Border',
       named(BORDERS).slice(1),
       P.border === 'none' ? '' : P.border,
       put('border'),
-      { any: 'None' },
+      { any: 'None', draw: wearing('border') },
     ),
   );
   const out = [];
@@ -1280,11 +1363,11 @@ function dressing() {
     out.push(
       section(
         'Above the shield',
-        part('helm', 'Helm', HELMS_, 'helm'),
-        part('crown', 'On the helm', CROWNS, 'crown'),
+        worn('helm', 'Helm', HELMS_, 'helm'),
+        worn('crown', 'On the helm', CROWNS, 'crown'),
         symbol('crest', 'Crest', 'Choose a crest', 'crest'),
-        part('flank', 'Crest sides', FLANKS),
-        part('mantle', 'Mantling', MANTLES_, 'mantling'),
+        worn('flank', 'Crest sides', FLANKS),
+        worn('mantle', 'Mantling', MANTLES_, 'mantling'),
         h(
           'div.row.stack',
           {},
@@ -1304,32 +1387,17 @@ function dressing() {
       section(
         'Beside and below',
         symbol('supporters', 'Supporters', 'Choose supporters', 'supporters', (c) => c.stands),
-        part('stand', 'Ground', STANDS, 'ground'),
-        part('ribbon', 'Ribbon', RIBBONS, 'motto'),
+        worn('stand', 'Ground', STANDS, 'ground'),
+        worn('ribbon', 'Ribbon', RIBBONS, 'motto'),
       ),
-      section('Behind and around', part('backdrop', 'Backdrop', BACKDROPS), frames),
+      section('Behind and around', worn('backdrop', 'Backdrop', BACKDROPS), frames),
       plants,
     );
   else if (form === 'seal')
     out.push(
       section(
         'Wax',
-        h(
-          'div.chips.big',
-          { role: 'group', 'aria-label': 'Wax' },
-          [['', `Auto: ${WAX[got.wax].name.toLowerCase()}`], ...named(WAX)].map(([v, n]) =>
-            h(
-              'button',
-              {
-                type: 'button',
-                id: `wx-${v}`,
-                'aria-pressed': String((P.wax ?? '') === v),
-                onclick: () => put('wax')(v),
-              },
-              n,
-            ),
-          ),
-        ),
+        worn('wax', 'Shape', WAX),
         slider(
           'flow',
           'How much it drips',
@@ -1372,15 +1440,15 @@ function dressing() {
       form === 'badge' &&
         section(
           'Badge',
-          select(
+          choice(
             'p-crown',
             'Crown on top',
             named(CROWNS).filter(([k]) => !['none', 'torse'].includes(k)),
             P.crown,
             put('crown'),
-            { any: 'None' },
+            { any: 'None', draw: wearing('crown') },
           ),
-          part('ribbon', 'Ribbon', RIBBONS),
+          worn('ribbon', 'Ribbon', RIBBONS),
         ),
       plants,
     );
@@ -1563,6 +1631,16 @@ function text() {
 }
 
 // ---- Layers ----
+/** A few letters set in a font. */
+function lettered(id, text) {
+  const F = fontOf(id);
+  useFont(F.family);
+  return h(
+    'i.letters',
+    { style: `font-family: "${F.family.replace(/["\\]/g, '')}", serif; font-weight: ${F.weight}` },
+    text.trim().slice(0, 3),
+  );
+}
 export const layerKey = () => (/^layer\.([^.]+)/.exec(tool.picked ?? '') ?? [])[1];
 /** Add an extra symbol or line of text, and select it. */
 export function addLayer(l) {
@@ -1713,7 +1791,7 @@ function layers() {
                 },
                 { max: 120 },
               ),
-              select(
+              choice(
                 'lfont',
                 'Font',
                 [
@@ -1725,7 +1803,7 @@ function layers() {
                   cur.font = v;
                   app.save();
                 },
-                { any: 'Same as the rest' },
+                { any: 'Same as the rest', draw: (v) => lettered(v || state.font, cur.text) },
               ),
             ]
           : symbolButton('lsym', 'Symbol', cur.charge, async () => {
@@ -1889,17 +1967,20 @@ function solid() {
               : 'Seals are always wax. Material applies to the other solid forms.',
           )
         : null,
-      select('finish', 'Made of', named(FINISHES).slice(1), state.finish, (v) => set({ finish: v }), {
+      choice('finish', 'Made of', named(FINISHES).slice(1), state.finish, (v) => set({ finish: v }), {
         any: 'Gilt metal and paint',
+        draw: finishBall,
         disabled: cloth || seal,
       }),
-      select('coat', 'Paint', Object.entries(COATS).slice(1), state.coat, (v) => set({ coat: v }), {
+      choice('coat', 'Paint', Object.entries(COATS).slice(1), state.coat, (v) => set({ coat: v }), {
         any: COATS.metals,
+        draw: coatBall,
         disabled: cloth || seal,
         hint: 'Bare metals and painted colours can sit side by side.',
       }),
-      select('light', 'Light', named(LIGHTS).slice(1), state.light, (v) => set({ light: v }), {
+      choice('light', 'Light', named(LIGHTS).slice(1), state.light, (v) => set({ light: v }), {
         any: 'Studio',
+        draw: lightBall,
       }),
     ),
     !cloth &&

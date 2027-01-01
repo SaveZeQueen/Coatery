@@ -9,6 +9,8 @@ import { plate, ahead, sizeFor } from './press.js';
 import { virtual } from './virtual.js';
 import { enter } from './motion.js';
 import { FORM_NAMES, STRICTNESS, uploaded, grammarFields } from './panels.js';
+import { choice } from './chooser.js';
+import { inForm } from './samples.js';
 import { info, realDesign, REAL_LOOK } from './glossary.js';
 
 let app;
@@ -43,7 +45,7 @@ const roll = {
   filter: null,
   /** How closely these coats keep to the rule of tincture. */
   strict: null,
-  open: innerWidth > 700,
+  open: false,
   key: '',
   top: 0,
   /** Seeds saved with the heart, and the coats that have already faded in. */
@@ -139,30 +141,26 @@ const FILTERS = {
 /** The row of controls above the grid. */
 function tools() {
   const focus = document.activeElement?.id;
-  const form = h(
-    'select',
-    {
-      id: 'explore-form',
-      onchange: () => {
-        state.form = form.value;
-        app.show();
-      },
+  const form = choice(
+    'explore-form',
+    'Show as',
+    Object.entries(FORM_NAMES),
+    state.form,
+    (v) => {
+      state.form = v;
+      app.show();
     },
-    Object.entries(FORM_NAMES).map(([v, n]) => new Option(n, v)),
+    { any: null, draw: inForm },
   );
-  form.value = state.form;
-  const rule = h(
-    'select',
-    {
-      id: 'explore-rule',
-      onchange: () => {
-        roll.strict = rule.value;
-        explore();
-      },
+  const rule = segment(
+    'Heraldry rules',
+    STRICTNESS.map(([v, n]) => [v, n]),
+    roll.strict,
+    (v) => {
+      roll.strict = v;
+      explore();
     },
-    STRICTNESS.map(([v, n]) => new Option(n, v)),
   );
-  rule.value = roll.strict;
   $('explore-say').textContent = roll.real
     ? 'Real arms, drawn by Coatery from their historic descriptions. Open one to see how it is made.'
     : 'New coats from random seeds. Filter for what you want, open one to edit it, or save it with the heart.';
@@ -197,8 +195,8 @@ function tools() {
         ),
         info('styles'),
       ),
-      h('label.inline', {}, 'Show as', form),
-      !roll.real && h('div.with', {}, h('label.inline', {}, 'Heraldry rules', rule), info('rule')),
+      form,
+      !roll.real && h('div.with.labelled', {}, h('span', {}, 'Heraldry rules'), rule, info('rule')),
       ...(roll.real
         ? []
         : [
@@ -222,7 +220,15 @@ function filters() {
     if (own) roll.own = own;
     explore();
   };
-  const groups = grammarFields(roll.filter, roll.own, filter, PALETTES.classic, 'filter-');
+  const [overall, symbols, shield, colours] = grammarFields(
+    roll.filter,
+    roll.own,
+    filter,
+    PALETTES.classic,
+    'filter-',
+  );
+  // The two short groups share a row, and so do the two tall ones.
+  const groups = [overall, colours, symbols, shield];
   const n = chosen();
   const box = h(
     'details.filters',
@@ -248,12 +254,12 @@ function filters() {
       ),
     ),
   );
-  for (const [i, tone] of ['azure', 'gules', 'vert', 'or'].entries())
+  for (const [i, tone] of ['azure', 'or', 'gules', 'vert'].entries())
     box.querySelectorAll('.fgroup')[i].style.setProperty('--tone', `var(--${tone})`);
-  /** What a filter is set to, in the words of its own menu. */
+  /** What a filter is set to, in the words on its own button. */
   const said = (k) => {
     const e = box.querySelector(`#f-filter-${k}`);
-    return e ? e.selectedOptions[0].text : box.querySelector(`#y-filter-${k} span`).textContent;
+    return e ? e.querySelector('.said').textContent : box.querySelector(`#y-filter-${k} span`).textContent;
   };
   const chips = Object.entries(FILTERS)
     .filter(([k]) => roll.filter[k])
